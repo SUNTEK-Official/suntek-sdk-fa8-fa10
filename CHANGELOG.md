@@ -4,9 +4,25 @@ All notable changes to this repository are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-11-18
+## [2.0.0] - 2026-12-04
+
+### Changed
+- **Unified FA8 / FA10 Package & Entry Point**: Introduced `com.suntek.face.sdk.SuntekFaceDevice` (`sdk/suntek-face-sdk-v2.0.0.jar`, Java 8 bytecode) targeting the unified `suntek` (`com.suntek.ISuntekManager`) system service on Android 14 (`apiVersion >= 1.0`).
+- **Firmware Date Decoupling & Protocol Compatibility**: Replaced single-build firmware date pins in `SdkBuildInfo` and `COMPATIBILITY.json` with capability-based compatibility checks (`apiVersion >= 1.0`, FA10 live-verified on `SUNTEK_FA10_Android14_v1.0.0_20261202` and `20261204`), and made `isFirmwareCompatible()` protocol-based so ODM-renamed models work seamlessly.
+- **20261204 Alignment, Display/NavBar Fixes & Security Hardening**:
+  - Corrected `RotationDegree` (`0`, `90`, `180`, `270`) and rotation validation, plus `setInputRotation(ScreenType, RotationDegree)` and `*Degree()` getters.
+  - Added missing `NavBarMode.HIDE_ALWAYS (2)` and `NavBarMode.HIDE_ALWAYS_FOREVER (5)` kiosk swipe-lock modes.
+  - Added `getLcdBrightness()` and sysfs backlight fallback in `setLcdBrightness()`, plus `getCameraAiRotation()` / `isCameraMirrorEnabled()`.
+  - Hardened `otaUpdate`, `installApk*`, `uninstallApkSilently`, `setBoot*`, and `set*KeepLive` against shell metacharacter injection; validated `WEEKLY` `1..7` sorted weekdays and `setSleepTimeout()` (`-1` or `> 0`); cancelled queued `pulseRelayAsync` pulses on `RELAY LOW` and isolated callback runtime exceptions; preserved prior listeners on transient re-registration failures.
+- **Gradle Sample Project (`sample-android/`)**: Replaced the legacy sample with a clean 8-module Android Studio / AGP 8 sample application (`com.suntek.face.demo`, `minSdk 26`, `targetSdk 34`) that directly links `../../sdk/suntek-face-sdk-v2.0.0.jar`, adds concurrent dual 1080p Camera2 preview with FPS + fill-light controls, audio intercom & playback tests, floating hardware telemetry bar, GPIO/Wiegand/UART/USB HID diagnostics, and a 19-group automated device self-check.
+- **English Developer Documentation Suite**: Replaced outdated documentation with complete reference guides under `docs/` (`api-reference.md`, `hardware-and-peripherals.md`, `integration-best-practices.md`, `migration-v1-to-v2.md`).
 
 ### Added
-- Initial v1.0.0 SDK release for FA8 and FA10 biometric access terminals.
-- Included `FA8API-SUNTEK.jar`, `SdkApiJar` AAR, LED communication protocol PDF, and API reference guide.
-- Added Android sample project (`com.suntek.fa8application`) demonstrating NFC, IR scan, and fill-light control.
+- Process-wide multiplexed Binder callback adapters (`Callbacks.GpioListener`, `Callbacks.KeyEventListener`) and single-slot continuous Wiegand reader (`startWiegandReader` / `stopWiegandReader`) with automatic `IBinder.DeathRecipient` recovery after system service restarts.
+- UI-thread-safe `pulseRelayAsync()` with automatic `RELAY` output-mode restoration, queued-pulse cancellation on `RELAY LOW`, callback exception isolation, and `DeadObjectException` safety retry on `LOW` reset.
+- Embedded R8/ProGuard rules inside `META-INF/proguard/suntek-face-sdk.pro`.
+
+## [1.0.0] - 2026-11-18 (Legacy Branch `legacy/v1`)
+
+### Added
+- Archived initial SDK (`FA8API-SUNTEK.jar` and `SdkApiJar_V1.250915.0914.aar`) for pre-`suntek`-service legacy firmware builds.

@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FA8Application"
+rootProject.name = "SuntekFaceSdkSample"
 include ':app'

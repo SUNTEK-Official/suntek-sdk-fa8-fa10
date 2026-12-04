@@ -3,42 +3,30 @@ plugins {
 }
 
 android {
-    namespace 'com.suntek.fa8application'
-    compileSdk 36
+    namespace 'com.suntek.face.demo'
+    compileSdk 34
 
     defaultConfig {
-        applicationId "com.suntek.fa8application"
-        minSdk 30
-        targetSdk 36
-        versionCode 1
-        versionName "1.0"
-
-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        applicationId "com.suntek.face.demo"
+        minSdk 26
+        targetSdk 34
+        versionCode 20000
+        versionName "2.0.0"
     }
-
-
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
 }
 
 dependencies {
-
-    implementation libs.appcompat
-    implementation libs.material
-    implementation libs.activity
-    implementation libs.constraintlayout
-    implementation fileTree(dir:'libs',include: ['*.jar','*.aar'])
-
-    testImplementation libs.junit
-    androidTestImplementation libs.ext.junit
-    androidTestImplementation libs.espresso.core
+    implementation files('../../sdk/suntek-face-sdk-v2.0.0.jar')
 }
