@@ -1,6 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">FA8Application</string>
-    <string name="nfc">NFC</string>
-    <string name="light">lighting/LED</string>
-    <string name="wiegand">Wiegand</string>
+    <string name="app_name">Face Terminal SDK Demo</string>
 </resources>

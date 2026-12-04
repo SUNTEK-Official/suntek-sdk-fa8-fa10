@@ -1,0 +1,23 @@
+{
+  "sdkVersion": "2.0.0",
+  "supportedModels": ["FA8", "FA10"],
+  "targetFirmware": "SUNTEK Android 14 (suntek service API >= 1.0)",
+  "minimumFirmware": {
+    "FA10": "SUNTEK_FA10_Android14_v1.0.0_20261202",
+    "FA8": "SUNTEK_FA8_Android14_suntek_v1.0.0+"
+  },
+  "verifiedFirmware": [
+    "SUNTEK_FA10_Android14_v1.0.0_20261202",
+    "SUNTEK_FA10_Android14_v1.0.0_20261204"
+  ],
+  "androidSdk": 34,
+  "javaBytecode": 8,
+  "serviceName": "suntek",
+  "interfaceDescriptor": "com.suntek.ISuntekManager",
+  "apiVersion": 1.2,
+  "minApiVersion": 1.0,
+  "artifacts": {
+    "sdkJar": "sdk/suntek-face-sdk-v2.0.0.jar",
+    "demoApk": "release:suntek-face-demo-v2.0.0.apk"
+  }
+}
