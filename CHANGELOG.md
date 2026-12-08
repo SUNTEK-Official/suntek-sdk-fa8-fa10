@@ -4,6 +4,21 @@ All notable changes to this repository are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-08
+
+### Added
+- **9th Demo Module — NFC & Barcode/QR Scanner (`sample-android/`)**: Added `NfcScanPanel`, `NfcReaderEngine`, and `BarcodeScannerAnalyzer` with separated **NFC Reader** and **Barcode Scanner** sub-tabs, USB HID keyboard-wedge + UART scanner speed/AIM/QR benchmarking, default-OFF `pulseRelayAsync(1500ms)` unlock toggle, and optional peripheral driver integration (`app/libs/lc.jar` + `libcomPro.so` for `arm64-v8a`/`armeabi-v7a`).
+- **Shared Panel Base & Analyzer Unit Tests**: Added `SdkPanelBase` (shared daemon `SHARED_IO` pool and pinned telemetry card base class) and extended host-JVM test coverage for NDEF TLV page estimation, AIM symbology parsing, and GS1 Mod-10 check digits.
+- **Expanded Peripheral & Performance Documentation**: Added dedicated USB/UART NFC tuning and Barcode/QR integration reference in `docs/hardware-and-peripherals.md`, plus sample UI/threading patterns in `docs/integration-best-practices.md` and `README.md`.
+
+### Changed
+- **NFC Read Path Performance Optimization**: Switched Type-A polling to direct `lc_card()` (removing slow fallback probes), deduplicated card presence by UID before EEPROM reads, added 16-byte `lc_read()` + bounded `lc_read_NTag()` TLV parsing with DESFire version gating, and deferred native library loading via `probeDriverAsync()`.
+- **Lazy Tab Inflation & Off-UI-Thread Initialization**: Refactored `MainActivity`, `DualCameraPanel`, `AudioPanel`, `SystemPanel`, `RelayLightPanel`, `GpioWiegandPanel`, `SerialUsbPanel`, and `NetworkInstallPanel` to eliminate UI-thread Binder IPC, consolidate `AudioTrack.MODE_STREAM` playback via `playPcm16()`, and reduce GC allocations in `SystemMonitorBar`.
+
+### Fixed
+- **NDEF Parsing Accuracy**: Replaced fixed-buffer native tag text extraction with bounds-checked `0xFE` TLV terminator parsing (`parseNdefFromTlv()`), eliminating trailing garbage characters on long NDEF text records.
+- **API Reference Accuracy**: Corrected `StorageVolume` field types (`String path`, `long totalSize`, `long freeSize`) in `docs/api-reference.md`.
+
 ## [2.0.0] - 2026-12-04
 
 ### Changed

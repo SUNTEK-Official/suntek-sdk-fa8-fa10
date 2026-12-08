@@ -1,5 +1,6 @@
 package com.suntek.face.demo;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -10,16 +11,23 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import com.suntek.face.sdk.LightType;
+import com.suntek.face.sdk.SuntekFaceDevice;
+
 import java.lang.reflect.Method;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Shared light-mode UI helper components for the FA10 SDK reference Demo.
+ * Shared light-mode UI helper components for the SUNTEK Face Terminal SDK reference Demo.
  */
 final class UiKit {
     static final int BG_PAGE = Color.parseColor("#F4F6F9");
@@ -113,7 +121,7 @@ final class UiKit {
         int hPad = dp(ctx, 6);
         int vPad = dp(ctx, 6);
         b.setPadding(hPad, vPad, hPad, vPad);
-        int minH = dp(ctx, 40);
+        int minH = dp(ctx, 36);
         b.setMinHeight(minH);
         b.setMinimumHeight(minH);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -184,8 +192,7 @@ final class UiKit {
         lp.bottomMargin = dp(ctx, 6);
         box.setLayoutParams(lp);
 
-        TextView titleView = makeSectionTitle(ctx, title);
-        box.addView(titleView);
+        box.addView(makeSectionTitle(ctx, title));
 
         if (description != null && !description.isEmpty()) {
             TextView descView = new TextView(ctx);
@@ -207,6 +214,28 @@ final class UiKit {
         return tv;
     }
 
+    static TextView makeGroupLabel(Context ctx, String text) {
+        TextView tv = makeInfoText(ctx, text);
+        tv.setTextSize(11.5f);
+        tv.setTextColor(TEXT_MUTED);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(ctx, 8);
+        tv.setLayoutParams(lp);
+        return tv;
+    }
+
+    static CheckBox makeCheckBox(Context ctx, String label, boolean checked) {
+        CheckBox cb = new CheckBox(ctx);
+        cb.setText(label);
+        cb.setChecked(checked);
+        cb.setTextColor(TEXT_PRIMARY);
+        cb.setTextSize(12f);
+        cb.setMinHeight(dp(ctx, 40));
+        cb.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return cb;
+    }
+
     static TextView makeStatusChip(Context ctx, String text, int bgColor, int textColor) {
         TextView chip = new TextView(ctx);
         chip.setText(text);
@@ -226,6 +255,19 @@ final class UiKit {
         chip.setBackground(makeRoundRect(chip.getContext(), bgColor, 20, 0, 0));
     }
 
+    static void addChipsToRow(Context ctx, LinearLayout row, TextView... chips) {
+        int gap = dp(ctx, 6);
+        for (int i = 0; i < chips.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i + 1 < chips.length) {
+                lp.rightMargin = gap;
+            }
+            chips[i].setLayoutParams(lp);
+            row.addView(chips[i]);
+        }
+    }
+
     static Button makeButton(Context ctx, String text, int bgColor, float weight) {
         Button b = new Button(ctx);
         b.setText(text);
@@ -240,13 +282,9 @@ final class UiKit {
         int minH = dp(ctx, 44);
         b.setMinHeight(minH);
         b.setMinimumHeight(minH);
-        LinearLayout.LayoutParams lp;
-        if (weight > 0f) {
-            lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
-        } else {
-            lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        }
+        LinearLayout.LayoutParams lp = weight > 0f
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight)
+                : new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         int margin = dp(ctx, 4);
         lp.leftMargin = margin;
         lp.rightMargin = margin;
@@ -257,8 +295,7 @@ final class UiKit {
     static Spinner makeStyledSpinner(final Context ctx, String[] items) {
         Spinner spinner = new Spinner(ctx);
         spinner.setBackground(makeRoundRect(ctx, BG_INPUT, 8, BORDER_INPUT, 1));
-        int minH = dp(ctx, 44);
-        spinner.setMinimumHeight(minH);
+        spinner.setMinimumHeight(dp(ctx, 44));
         ArrayAdapter<String> adapter = new ArrayAdapter<String>(
                 ctx, android.R.layout.simple_spinner_item, items) {
             @Override
@@ -305,8 +342,22 @@ final class UiKit {
         return et;
     }
 
+    static void setWeightedView(View v, float weight, int leftMarginDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
+        if (leftMarginDp > 0) {
+            lp.leftMargin = dp(v.getContext(), leftMarginDp);
+        }
+        v.setLayoutParams(lp);
+    }
+
     static PinnedOutputCard makePinnedOutputCard(
             Context ctx, String title, String clearText, View.OnClickListener onClear) {
+        return makePinnedOutputCard(ctx, title, clearText, 84, onClear);
+    }
+
+    static PinnedOutputCard makePinnedOutputCard(
+            Context ctx, String title, String clearText, int scrollHeightDp, View.OnClickListener onClear) {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(makeRoundRect(ctx, BG_LOG, 10, BORDER_OUTPUT, 1));
@@ -326,9 +377,7 @@ final class UiKit {
         titleView.setTextColor(TEXT_OUTPUT_TITLE);
         titleView.setTextSize(12.5f);
         titleView.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        titleView.setLayoutParams(titleLp);
+        titleView.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         header.addView(titleView);
 
         Button clearBtn = new Button(ctx);
@@ -347,7 +396,7 @@ final class UiKit {
 
         ScrollView outScroll = new ScrollView(ctx);
         LinearLayout.LayoutParams scrollLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 84));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, scrollHeightDp));
         scrollLp.topMargin = dp(ctx, 6);
         outScroll.setLayoutParams(scrollLp);
 
@@ -360,6 +409,60 @@ final class UiKit {
         card.addView(outScroll);
 
         return new PinnedOutputCard(card, titleView, outTv, clearBtn);
+    }
+
+    /**
+     * Shared coalesced SeekBar factory for LED fill-light brightness controls (prevents Binder flooding).
+     */
+    static SeekBar makeCoalescedLightBar(
+            final Activity activity,
+            final LightType light,
+            final TextView label,
+            final String prefix,
+            final AtomicInteger pendingSlot,
+            final ExecutorService executor,
+            final Runnable onErrorOrDone) {
+        SeekBar bar = new SeekBar(activity);
+        bar.setMax(255);
+        bar.setPadding(dp(activity, 6), dp(activity, 6), dp(activity, 6), dp(activity, 10));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                label.setText(prefix + progress);
+                if (fromUser) {
+                    dispatchCoalescedLight(light, progress, pendingSlot, executor, onErrorOrDone);
+                }
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {
+                dispatchCoalescedLight(light, seekBar.getProgress(), pendingSlot, executor, onErrorOrDone);
+            }
+        });
+        return bar;
+    }
+
+    static void dispatchCoalescedLight(
+            final LightType light,
+            final int brightness,
+            final AtomicInteger pendingSlot,
+            final ExecutorService executor,
+            final Runnable onAfter) {
+        pendingSlot.set(brightness);
+        try {
+            executor.execute(() -> {
+                int target = pendingSlot.getAndSet(-1);
+                if (target < 0) return;
+                try {
+                    SuntekFaceDevice.getInstance().setLightBrightness(light, target);
+                    if (onAfter != null) onAfter.run();
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (RuntimeException ignored) {
+        }
     }
 
     static TextView createMonospaceLogView(Context ctx, ScrollView parentScroll) {

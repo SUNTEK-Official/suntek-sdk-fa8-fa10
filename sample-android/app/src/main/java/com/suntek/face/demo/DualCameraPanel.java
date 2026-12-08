@@ -17,7 +17,6 @@ import android.hardware.camera2.params.StreamConfigurationMap;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
-import android.os.RemoteException;
 import android.os.SystemClock;
 import android.util.Log;
 import android.util.Size;
@@ -37,13 +36,11 @@ import com.suntek.face.sdk.SuntekFaceDevice;
 
 import java.util.Collections;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Module 2: Concurrent RGB + IR dual-camera preview, rotation/mirror matrix calibration,
- * and coalesced fill-light adjustment panel.
+ * and shared-executor coalesced fill-light adjustment panel (customer Camera2 + SDK reference).
  */
 final class DualCameraPanel {
     private static final String TAG = "FACE_CAM_DEMO";
@@ -72,14 +69,13 @@ final class DualCameraPanel {
     private SeekBar seekIr;
     private TextView whiteValLabel;
     private TextView irValLabel;
+    private TextView propsInfoView;
 
-    private final ExecutorService lightExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "CamLightWorker");
-        t.setDaemon(true);
-        return t;
-    });
     private final AtomicInteger pendingWhite = new AtomicInteger(-1);
     private final AtomicInteger pendingIr = new AtomicInteger(-1);
+    private volatile int presetRot = 0;
+    private volatile boolean presetMirror = false;
+    private volatile boolean userTouchedTransform = false;
     private volatile boolean destroyed = false;
 
     DualCameraPanel(Activity activity, Runnable cameraPermissionRequester) {
@@ -91,10 +87,6 @@ final class DualCameraPanel {
         body.setOrientation(LinearLayout.VERTICAL);
         scrollRoot.addView(body);
 
-        SuntekFaceDevice sdkDev = SuntekFaceDevice.getInstance();
-        int defaultRot = normalizeRotation(sdkDev.getCameraAiRotation());
-        boolean defaultMirror = sdkDev.isCameraMirrorEnabled();
-
         LinearLayout topCard = UiKit.makeCard(activity);
         topCard.addView(UiKit.makeSectionHeader(
                 activity,
@@ -102,11 +94,10 @@ final class DualCameraPanel {
                 DemoI18n.t(
                         "支持 RGB(Cam 0) + 红外(Cam 1) 同步 1920×1080（竖屏旋转后即 1080×1920）满分辨率输出与实时帧率统计，支持一键切换传感器分辨率并安全重建会话。",
                         "Concurrent RGB(Cam 0) + IR(Cam 1) preview up to 1920×1080 (1080×1920 rotated portrait) with live FPS readout and 1-tap safe session resolution switching.")));
-        topCard.addView(UiKit.makeInfoText(activity, String.format(Locale.US,
-                DemoI18n.t(
-                        "系统提示属性：camera_ai_rotation=%d° | camera_mirror=%s（可在下方独立微调验证）",
-                        "System hint props: camera_ai_rotation=%d° | camera_mirror=%s (adjust independently below)"),
-                defaultRot, defaultMirror)));
+        propsInfoView = UiKit.makeInfoText(activity, DemoI18n.t(
+                "系统提示属性：正在读取...",
+                "System hint props: loading..."));
+        topCard.addView(propsInfoView);
 
         LinearLayout resRow = UiKit.makeRow(activity);
         for (int i = 0; i < RES_PRESETS.length; i++) {
@@ -143,12 +134,12 @@ final class DualCameraPanel {
                 "0",
                 DemoI18n.t("RGB 彩色主摄 (Cam 0)", "RGB Main Camera (Cam 0)"),
                 DemoI18n.t("人脸识别可见光主视野采集", "Visible-light face capture channel"),
-                defaultRot, defaultMirror);
+                presetRot, presetMirror);
         irSlot = new CameraSlot(
                 "1",
                 DemoI18n.t("红外活体双目 (Cam 1)", "IR Liveness Camera (Cam 1)"),
                 DemoI18n.t("近红外防伪活体检测通道", "Near-IR liveness verification channel"),
-                defaultRot, defaultMirror);
+                presetRot, presetMirror);
 
         previewRow.addView(rgbSlot.cardView);
         previewRow.addView(irSlot.cardView);
@@ -164,14 +155,16 @@ final class DualCameraPanel {
 
         whiteValLabel = UiKit.makeInfoText(activity, DemoI18n.t("白光补光 (pin=18): 0", "White LED (pin=18): 0"));
         lightCard.addView(whiteValLabel);
-        seekWhite = makeLightSeekBar(LightType.WHITE, whiteValLabel,
-                DemoI18n.t("白光补光 (pin=18): ", "White LED (pin=18): "));
+        seekWhite = UiKit.makeCoalescedLightBar(activity, LightType.WHITE, whiteValLabel,
+                DemoI18n.t("白光补光 (pin=18): ", "White LED (pin=18): "),
+                pendingWhite, SdkPanelBase.SHARED_IO, null);
         lightCard.addView(seekWhite);
 
         irValLabel = UiKit.makeInfoText(activity, DemoI18n.t("红外补光 (pin=19): 0", "Infrared LED (pin=19): 0"));
         lightCard.addView(irValLabel);
-        seekIr = makeLightSeekBar(LightType.INFRARED, irValLabel,
-                DemoI18n.t("红外补光 (pin=19): ", "Infrared LED (pin=19): "));
+        seekIr = UiKit.makeCoalescedLightBar(activity, LightType.INFRARED, irValLabel,
+                DemoI18n.t("红外补光 (pin=19): ", "Infrared LED (pin=19): "),
+                pendingIr, SdkPanelBase.SHARED_IO, null);
         lightCard.addView(seekIr);
 
         LinearLayout lightRow = UiKit.makeRow(activity);
@@ -185,8 +178,9 @@ final class DualCameraPanel {
         btnStartAll.setOnClickListener(v -> startBoth());
         btnStopAll.setOnClickListener(v -> stopBoth());
         btnSyncPreset.setOnClickListener(v -> {
-            rgbSlot.setTransform(defaultRot, defaultMirror, false);
-            irSlot.setTransform(defaultRot, defaultMirror, false);
+            userTouchedTransform = false;
+            rgbSlot.applyTransformState(presetRot, presetMirror, false);
+            irSlot.applyTransformState(presetRot, presetMirror, false);
         });
         btnLightsOff.setOnClickListener(v -> setBothLights(0, 0));
         btnLightsMid.setOnClickListener(v -> setBothLights(128, 128));
@@ -228,7 +222,8 @@ final class DualCameraPanel {
             pendingResRestart = null;
         }
         stopBoth();
-        lightExecutor.shutdownNow();
+        pendingWhite.set(-1);
+        pendingIr.set(-1);
         // Give any late in-flight onOpened callback up to 250ms to fire and immediately close before quitting Looper
         long waitEnd = System.currentTimeMillis() + 250L;
         while (hasOpeningInFlight() && System.currentTimeMillis() < waitEnd) {
@@ -278,81 +273,48 @@ final class DualCameraPanel {
         }
     }
 
-    private SeekBar makeLightSeekBar(final LightType light, final TextView label, final String prefix) {
-        SeekBar bar = new SeekBar(activity);
-        bar.setMax(255);
-        bar.setPadding(UiKit.dp(activity, 6), UiKit.dp(activity, 8), UiKit.dp(activity, 6), UiKit.dp(activity, 10));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                label.setText(prefix + progress);
-                if (fromUser) {
-                    scheduleCoalescedLight(light, progress);
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                scheduleCoalescedLight(light, seekBar.getProgress());
-            }
-        });
-        return bar;
-    }
-
     private void setBothLights(int white, int ir) {
         seekWhite.setProgress(white);
         seekIr.setProgress(ir);
         whiteValLabel.setText(DemoI18n.t("白光补光 (pin=18): ", "White LED (pin=18): ") + white);
         irValLabel.setText(DemoI18n.t("红外补光 (pin=19): ", "Infrared LED (pin=19): ") + ir);
-        scheduleCoalescedLight(LightType.WHITE, white);
-        scheduleCoalescedLight(LightType.INFRARED, ir);
-    }
-
-    private void scheduleCoalescedLight(final LightType light, final int value) {
-        if (destroyed) {
-            return;
-        }
-        final AtomicInteger slot = (light == LightType.WHITE) ? pendingWhite : pendingIr;
-        slot.set(value);
-        try {
-            lightExecutor.execute(() -> {
-                int target = slot.getAndSet(-1);
-                if (target < 0 || destroyed) {
-                    return;
-                }
-                try {
-                    SuntekFaceDevice.getInstance().setLightBrightness(light, target);
-                } catch (RemoteException | RuntimeException e) {
-                    Log.w(TAG, "setLightBrightness failed " + light + "=" + target + ": " + e.getMessage());
-                }
-            });
-        } catch (RuntimeException ignored) {
+        if (!destroyed) {
+            UiKit.dispatchCoalescedLight(LightType.WHITE, white, pendingWhite, SdkPanelBase.SHARED_IO, null);
+            UiKit.dispatchCoalescedLight(LightType.INFRARED, ir, pendingIr, SdkPanelBase.SHARED_IO, null);
         }
     }
 
     void refreshFillLightState() {
         try {
-            lightExecutor.execute(() -> {
+            SdkPanelBase.SHARED_IO.execute(() -> {
                 if (destroyed || !SuntekFaceDevice.isAvailable()) {
                     return;
                 }
                 try {
                     SuntekFaceDevice dev = SuntekFaceDevice.getInstance();
+                    final int rot = normalizeRotation(dev.getCameraAiRotation());
+                    final boolean mirror = dev.isCameraMirrorEnabled();
                     final int w = dev.isLightSupported(LightType.WHITE) ? dev.getLightBrightness(LightType.WHITE) : 0;
                     final int ir = dev.isLightSupported(LightType.INFRARED) ? dev.getLightBrightness(LightType.INFRARED) : 0;
+                    presetRot = rot;
+                    presetMirror = mirror;
                     activity.runOnUiThread(() -> {
-                        if (!destroyed) {
-                            seekWhite.setProgress(Math.max(0, Math.min(255, w)));
-                            seekIr.setProgress(Math.max(0, Math.min(255, ir)));
-                            whiteValLabel.setText(DemoI18n.t("白光补光 (pin=18): ", "White LED (pin=18): ") + w);
-                            irValLabel.setText(DemoI18n.t("红外补光 (pin=19): ", "Infrared LED (pin=19): ") + ir);
+                        if (destroyed) return;
+                        propsInfoView.setText(String.format(Locale.US,
+                                DemoI18n.t(
+                                        "系统提示属性：camera_ai_rotation=%d° | camera_mirror=%s（可在下方独立微调验证）",
+                                        "System hint props: camera_ai_rotation=%d° | camera_mirror=%s (adjust independently below)"),
+                                rot, mirror));
+                        if (!userTouchedTransform && !rgbSlot.isActiveNow() && !irSlot.isActiveNow()) {
+                            rgbSlot.applyTransformState(rot, mirror, false);
+                            irSlot.applyTransformState(rot, mirror, false);
                         }
+                        seekWhite.setProgress(Math.max(0, Math.min(255, w)));
+                        seekIr.setProgress(Math.max(0, Math.min(255, ir)));
+                        whiteValLabel.setText(DemoI18n.t("白光补光 (pin=18): ", "White LED (pin=18): ") + w);
+                        irValLabel.setText(DemoI18n.t("红外补光 (pin=19): ", "Infrared LED (pin=19): ") + ir);
                     });
-                } catch (RemoteException ignored) {
+                } catch (Throwable ignored) {
                 }
             });
         } catch (RuntimeException ignored) {
@@ -521,6 +483,11 @@ final class DualCameraPanel {
         }
 
         void setTransform(int rot, boolean mirror, boolean flip) {
+            userTouchedTransform = true;
+            applyTransformState(rot, mirror, flip);
+        }
+
+        void applyTransformState(int rot, boolean mirror, boolean flip) {
             this.rotationDeg = rot;
             this.mirrorH = mirror;
             this.flipV = flip;

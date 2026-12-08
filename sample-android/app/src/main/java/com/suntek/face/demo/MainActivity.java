@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsetsController;
@@ -24,13 +25,14 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * SUNTEK FA Series SDK customer-facing 8-module Light-theme bilingual (EN / ZH) Demo entry point:
+ * SUNTEK FA Series SDK customer-facing 9-module Light-theme bilingual (EN / ZH) Demo entry point:
  * <ol>
  *   <li>Auto Check ({@link AutoCheckPanel})</li>
  *   <li>Dual Cam ({@link DualCameraPanel})</li>
  *   <li>Audio ({@link AudioPanel})</li>
  *   <li>Relay &amp; LED ({@link RelayLightPanel})</li>
  *   <li>GPIO &amp; Wiegand ({@link GpioWiegandPanel})</li>
+ *   <li>NFC &amp; Scan ({@link NfcScanPanel})</li>
  *   <li>UART &amp; USB ({@link SerialUsbPanel})</li>
  *   <li>Network &amp; APK ({@link NetworkInstallPanel})</li>
  *   <li>System &amp; Power ({@link SystemPanel})</li>
@@ -42,24 +44,27 @@ public class MainActivity extends Activity {
     private static final int TAB_AUDIO = 2;
     private static final int TAB_RELAY_LIGHT = 3;
     private static final int TAB_GPIO_WIEGAND = 4;
-    private static final int TAB_SERIAL_USB = 5;
-    private static final int TAB_NETWORK_INSTALL = 6;
-    private static final int TAB_SYSTEM = 7;
+    private static final int TAB_NFC_SCAN = 5;
+    private static final int TAB_SERIAL_USB = 6;
+    private static final int TAB_NETWORK_INSTALL = 7;
+    private static final int TAB_SYSTEM = 8;
 
     private static final String STATE_TAB = "active_tab";
     private static final String EXTRA_APPLY_RECREATE = "_apply_on_recreate";
     private static final int REQ_PERMISSIONS = 1000;
 
+    private FrameLayout contentContainer;
     private TextView statusBanner;
     private TextView svcChip;
-    private final Button[] tabButtons = new Button[8];
-    private final View[] tabPanels = new View[8];
+    private final Button[] tabButtons = new Button[9];
+    private final View[] tabPanels = new View[9];
 
     private AutoCheckPanel autoCheckPanel;
     private DualCameraPanel dualCameraPanel;
     private AudioPanel audioPanel;
     private RelayLightPanel relayLightPanel;
     private GpioWiegandPanel gpioWiegandPanel;
+    private NfcScanPanel nfcScanPanel;
     private SerialUsbPanel serialUsbPanel;
     private NetworkInstallPanel networkInstallPanel;
     private SystemPanel systemPanel;
@@ -131,13 +136,14 @@ public class MainActivity extends Activity {
         statusBanner.setLayoutParams(banLp);
         headerWrap.addView(statusBanner);
 
-        // 4 x 2 all-visible tab grid for focused single-purpose modules
+        // 3 x 3 all-visible tab grid for focused single-purpose modules
         String[] labels = {
                 DemoI18n.t("一键自检", "Auto Check"),
                 DemoI18n.t("双摄视觉", "Dual Cam"),
                 DemoI18n.t("音频对讲", "Audio"),
                 DemoI18n.t("门禁灯控", "Relay & LED"),
                 DemoI18n.t("GPIO/韦根", "GPIO & WG"),
+                DemoI18n.t("NFC/扫码", "NFC & Scan"),
                 DemoI18n.t("串口/USB", "UART & USB"),
                 DemoI18n.t("网络/安装", "Net & APK"),
                 DemoI18n.t("系统/电源", "System")
@@ -147,24 +153,36 @@ public class MainActivity extends Activity {
         tabRow1.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout tabRow2 = new LinearLayout(this);
         tabRow2.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams r2Lp = new LinearLayout.LayoutParams(
+        LinearLayout tabRow3 = new LinearLayout(this);
+        tabRow3.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowMarginLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        r2Lp.topMargin = UiKit.dp(this, 6);
-        tabRow2.setLayoutParams(r2Lp);
+        rowMarginLp.topMargin = UiKit.dp(this, 5);
+        tabRow2.setLayoutParams(rowMarginLp);
+        LinearLayout.LayoutParams row3Lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        row3Lp.topMargin = UiKit.dp(this, 5);
+        tabRow3.setLayoutParams(row3Lp);
 
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             Button b = UiKit.makeTabButton(this, labels[i]);
+            int compactH = UiKit.dp(this, 36);
+            b.setMinHeight(compactH);
+            b.setMinimumHeight(compactH);
             b.setOnClickListener(v -> selectTab(idx, idx == TAB_CAMERA));
             tabButtons[i] = b;
-            if (i < 4) {
+            if (i < 3) {
                 tabRow1.addView(b);
-            } else {
+            } else if (i < 6) {
                 tabRow2.addView(b);
+            } else {
+                tabRow3.addView(b);
             }
         }
         headerWrap.addView(tabRow1);
         headerWrap.addView(tabRow2);
+        headerWrap.addView(tabRow3);
         root.addView(headerWrap);
 
         View divider = new View(this);
@@ -177,36 +195,10 @@ public class MainActivity extends Activity {
         overlayHost.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
 
-        final FrameLayout contentContainer = new FrameLayout(this);
+        contentContainer = new FrameLayout(this);
         contentContainer.setPadding(hPad, UiKit.dp(this, 10), hPad, UiKit.dp(this, 76));
         contentContainer.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        autoCheckPanel = new AutoCheckPanel(this, this::refreshBanner);
-        dualCameraPanel = new DualCameraPanel(this, () -> {
-            pendingCameraStartAfterPermission = true;
-            requestPermissionsCoordinated(Manifest.permission.CAMERA);
-        });
-        audioPanel = new AudioPanel(this, () -> requestPermissionsCoordinated(Manifest.permission.RECORD_AUDIO));
-        relayLightPanel = new RelayLightPanel(this);
-        gpioWiegandPanel = new GpioWiegandPanel(this);
-        serialUsbPanel = new SerialUsbPanel(this);
-        networkInstallPanel = new NetworkInstallPanel(this);
-        systemPanel = new SystemPanel(this);
-
-        tabPanels[TAB_AUTO] = autoCheckPanel.getView();
-        tabPanels[TAB_CAMERA] = dualCameraPanel.getView();
-        tabPanels[TAB_AUDIO] = audioPanel.getView();
-        tabPanels[TAB_RELAY_LIGHT] = relayLightPanel.getView();
-        tabPanels[TAB_GPIO_WIEGAND] = gpioWiegandPanel.getView();
-        tabPanels[TAB_SERIAL_USB] = serialUsbPanel.getView();
-        tabPanels[TAB_NETWORK_INSTALL] = networkInstallPanel.getView();
-        tabPanels[TAB_SYSTEM] = systemPanel.getView();
-
-        for (View panel : tabPanels) {
-            contentContainer.addView(panel, new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        }
         overlayHost.addView(contentContainer);
 
         systemMonitorBar = new SystemMonitorBar(this, () -> {
@@ -227,12 +219,10 @@ public class MainActivity extends Activity {
         }
 
         if (applyLaunchIntent) {
-            selectTab(TAB_AUTO, false);
-            if (launch != null && "camera".equalsIgnoreCase(launch.getStringExtra("initial_tab"))) {
-                pendingCameraStartAfterPermission = true;
+            if (!handleIntent(launch)) {
+                selectTab(TAB_AUTO, false);
             }
             requestAllStartupPermissions();
-            handleIntent(launch);
         } else {
             int restoredTab = savedInstanceState.getInt(STATE_TAB, TAB_AUTO);
             if (restoredTab < 0 || restoredTab >= tabPanels.length) {
@@ -309,6 +299,17 @@ public class MainActivity extends Activity {
         if (dualCameraPanel != null) {
             dualCameraPanel.stopBoth();
         }
+        if (nfcScanPanel != null) {
+            nfcScanPanel.onPause();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (currentTab == TAB_NFC_SCAN && nfcScanPanel != null && nfcScanPanel.handleKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override
@@ -320,6 +321,7 @@ public class MainActivity extends Activity {
         if (audioPanel != null) audioPanel.onDestroy();
         if (relayLightPanel != null) relayLightPanel.onDestroy();
         if (gpioWiegandPanel != null) gpioWiegandPanel.onDestroy();
+        if (nfcScanPanel != null) nfcScanPanel.onDestroy();
         if (serialUsbPanel != null) serialUsbPanel.onDestroy();
         if (networkInstallPanel != null) networkInstallPanel.onDestroy();
         if (systemPanel != null) systemPanel.onDestroy();
@@ -339,10 +341,66 @@ public class MainActivity extends Activity {
         }
     }
 
+    private View ensurePanelCreated(int idx) {
+        if (tabPanels[idx] != null) {
+            return tabPanels[idx];
+        }
+        View created;
+        switch (idx) {
+            case TAB_AUTO:
+                autoCheckPanel = new AutoCheckPanel(this, this::refreshBanner);
+                created = autoCheckPanel.getView();
+                break;
+            case TAB_CAMERA:
+                dualCameraPanel = new DualCameraPanel(this, () -> {
+                    pendingCameraStartAfterPermission = true;
+                    requestPermissionsCoordinated(Manifest.permission.CAMERA);
+                });
+                created = dualCameraPanel.getView();
+                break;
+            case TAB_AUDIO:
+                audioPanel = new AudioPanel(this, () -> requestPermissionsCoordinated(Manifest.permission.RECORD_AUDIO));
+                created = audioPanel.getView();
+                break;
+            case TAB_RELAY_LIGHT:
+                relayLightPanel = new RelayLightPanel(this);
+                created = relayLightPanel.getView();
+                break;
+            case TAB_GPIO_WIEGAND:
+                gpioWiegandPanel = new GpioWiegandPanel(this);
+                created = gpioWiegandPanel.getView();
+                break;
+            case TAB_NFC_SCAN:
+                nfcScanPanel = new NfcScanPanel(this);
+                created = nfcScanPanel.getView();
+                break;
+            case TAB_SERIAL_USB:
+                serialUsbPanel = new SerialUsbPanel(this);
+                created = serialUsbPanel.getView();
+                break;
+            case TAB_NETWORK_INSTALL:
+                networkInstallPanel = new NetworkInstallPanel(this);
+                created = networkInstallPanel.getView();
+                break;
+            case TAB_SYSTEM:
+            default:
+                systemPanel = new SystemPanel(this);
+                created = systemPanel.getView();
+                break;
+        }
+        tabPanels[idx] = created;
+        contentContainer.addView(created, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return created;
+    }
+
     private void selectTab(int idx, boolean autoStartCamera) {
         currentTab = idx;
+        ensurePanelCreated(idx);
         for (int i = 0; i < tabPanels.length; i++) {
-            tabPanels[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+            if (tabPanels[i] != null) {
+                tabPanels[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
+            }
             UiKit.setTabButtonActive(tabButtons[i], i == idx);
         }
         if (idx == TAB_RELAY_LIGHT && relayLightPanel != null) {
@@ -353,6 +411,9 @@ public class MainActivity extends Activity {
         }
         if (idx != TAB_AUDIO && audioPanel != null) {
             audioPanel.onPause();
+        }
+        if (nfcScanPanel != null) {
+            nfcScanPanel.onTabSelected(idx == TAB_NFC_SCAN);
         }
         if (idx != TAB_CAMERA && dualCameraPanel != null) {
             pendingCameraStartAfterPermission = false;
@@ -367,42 +428,52 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void handleIntent(Intent intent) {
+    private boolean handleIntent(Intent intent) {
         if (intent == null) {
-            return;
+            return false;
         }
         String tab = intent.getStringExtra("initial_tab");
         if ("camera".equalsIgnoreCase(tab)) {
             selectTab(TAB_CAMERA, true);
-            return;
+            return true;
         } else if ("audio".equalsIgnoreCase(tab)) {
             selectTab(TAB_AUDIO, false);
-            return;
+            return true;
         } else if ("relay".equalsIgnoreCase(tab) || "hardware".equalsIgnoreCase(tab)) {
             selectTab(TAB_RELAY_LIGHT, false);
-            return;
+            return true;
         } else if ("gpio".equalsIgnoreCase(tab) || "wiegand".equalsIgnoreCase(tab)) {
             selectTab(TAB_GPIO_WIEGAND, false);
-            return;
+            return true;
+        } else if ("nfc".equalsIgnoreCase(tab)) {
+            selectTab(TAB_NFC_SCAN, false);
+            nfcScanPanel.selectSubTab(NfcScanPanel.SUB_NFC);
+            return true;
+        } else if ("scan".equalsIgnoreCase(tab) || "qr".equalsIgnoreCase(tab)) {
+            selectTab(TAB_NFC_SCAN, false);
+            nfcScanPanel.selectSubTab(NfcScanPanel.SUB_SCAN);
+            return true;
         } else if ("serial".equalsIgnoreCase(tab) || "usb".equalsIgnoreCase(tab) || "peripheral".equalsIgnoreCase(tab)) {
             selectTab(TAB_SERIAL_USB, false);
-            return;
+            return true;
         } else if ("network".equalsIgnoreCase(tab) || "install".equalsIgnoreCase(tab)) {
             selectTab(TAB_NETWORK_INSTALL, false);
-            return;
+            return true;
         } else if ("system".equalsIgnoreCase(tab) || "power".equalsIgnoreCase(tab)) {
             selectTab(TAB_SYSTEM, false);
-            return;
+            return true;
         } else if ("auto".equalsIgnoreCase(tab)) {
             selectTab(TAB_AUTO, false);
             if (!intent.getBooleanExtra("auto_run", false) && !intent.getBooleanExtra("autorun", false)) {
-                return;
+                return true;
             }
         }
         if (intent.getBooleanExtra("auto_run", false) || intent.getBooleanExtra("autorun", false)) {
             selectTab(TAB_AUTO, false);
             autoCheckPanel.triggerSuite(true);
+            return true;
         }
+        return false;
     }
 
     private void requestAllStartupPermissions() {

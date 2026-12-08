@@ -1,6 +1,6 @@
-# Migrating from SDK v1.x to v2.0.0
+# Migrating from SDK v1.x to v2.1.0
 
-This guide explains how to migrate an existing Android project from the legacy `v1.0.0` SDK (`FA8API-SUNTEK.jar` / `SdkApiJar_V1.250915.0914.aar` on branch `legacy/v1`) to **`v2.0.0`** (`suntek-face-sdk-v2.0.0.jar` on `main`).
+This guide explains how to migrate an existing Android project from the legacy `v1.0.0` SDK (`FA8API-SUNTEK.jar` / `SdkApiJar_V1.250915.0914.aar` on branch `legacy/v1`) to **`v2.1.0`** (`suntek-face-sdk-v2.1.0.jar` on `main`).
 
 ---
 
@@ -10,7 +10,7 @@ Before migrating, verify that your terminal firmware exposes the unified `suntek
 
 ```bash
 adb shell service list | grep suntek
-# Expected for v2.0.0:
+# Expected for v2.1.0:
 # 220 suntek: [com.suntek.ISuntekManager]
 ```
 
@@ -20,9 +20,9 @@ If your device does **not** list `suntek` (`[com.suntek.ISuntekManager]`), stay 
 
 ## 2. Dependency Changes
 
-| Item | Legacy `v1.0.0` (`legacy/v1`) | Unified `v2.0.0` (`main`) |
+| Item | Legacy `v1.0.0` (`legacy/v1`) | Unified `v2.1.0` (`main`) |
 | :--- | :--- | :--- |
-| **SDK Artifact** | `FA8API-SUNTEK.jar` + `SdkApiJar_*.aar` | `sdk/suntek-face-sdk-v2.0.0.jar` (single JAR) |
+| **SDK Artifact** | `FA8API-SUNTEK.jar` + `SdkApiJar_*.aar` | `sdk/suntek-face-sdk-v2.1.0.jar` (single JAR) |
 | **Package** | `com.suntek.*` / `com.sdkapi.api.*` | `com.suntek.face.sdk.*` |
 | **Main Class** | `com.suntek.SUNTEK` / `SdkApi` | `com.suntek.face.sdk.SuntekFaceDevice` |
 | **Error Model** | Mixed silent boolean / swallowed exceptions | Explicit checked `android.os.RemoteException` & `IllegalArgumentException` |
@@ -33,7 +33,7 @@ In `app/build.gradle`:
 ```groovy
 dependencies {
     // Remove FA8API-SUNTEK.jar and SdkApiJar_*.aar
-    implementation files('libs/suntek-face-sdk-v2.0.0.jar')
+    implementation files('libs/suntek-face-sdk-v2.1.0.jar')
 }
 ```
 
@@ -43,7 +43,7 @@ dependencies {
 
 ### Initialization & Availability
 
-| `v1.x` (`SUNTEK` / `SdkApi`) | `v2.0.0` (`SuntekFaceDevice`) | Notes |
+| `v1.x` (`SUNTEK` / `SdkApi`) | `v2.1.0` (`SuntekFaceDevice`) | Notes |
 | :--- | :--- | :--- |
 | `SUNTEK.getInstance()` / `SdkApi.newInstance(ctx)` | `SuntekFaceDevice.isAvailable()`<br>`SuntekFaceDevice.getInstance()` | Zero `Context` required; safe on non-SUNTEK devices |
 | *(manual check)* | `device.isFirmwareCompatible()` | Verifies `getApiVersion() >= 1.0` against the `suntek` system service |
@@ -51,7 +51,7 @@ dependencies {
 
 ### Device Identity & System
 
-| `v1.x` | `v2.0.0` | Notes |
+| `v1.x` | `v2.1.0` | Notes |
 | :--- | :--- | :--- |
 | `getSerialNo()` / `setSerialNo(s)` | `getSerialNo()` / `setSerialNo(s)` | Same semantics |
 | `getEthernetMAC()` / `setEthernetMAC(m)` | `getEthernetMAC()` / `setEthernetMAC(m)` | Same semantics |
@@ -66,7 +66,7 @@ dependencies {
 
 ### Fill Lights & Indicators
 
-| `v1.x` | `v2.0.0` | Notes |
+| `v1.x` | `v2.1.0` | Notes |
 | :--- | :--- | :--- |
 | `SUNTEK.LIGHT_WHITE` / `SUNTEK.Light.Light_White` | `LightType.WHITE` (`GpioPin.LIGHT_WHITE = 18`) | Unified enum + pin constant |
 | `setLightBrightness(int, int)` / `SUNTEK.setLightState(...)` | `device.setLightBrightness(LightType.WHITE, 0..255)` | `RED(15)` & `GREEN(16)` also accept `> 0` / `0` |
@@ -74,7 +74,7 @@ dependencies {
 
 ### Relay, GPIO & Wiegand
 
-| `v1.x` | `v2.0.0` | Notes |
+| `v1.x` | `v2.1.0` | Notes |
 | :--- | :--- | :--- |
 | Manual `writeGpio(RELAY, HIGH)` + `sleep()` + `LOW` | `device.pulseRelayAsync(durationMs, callback)` or `pulseRelay(durationMs)` | Automatically ensures `RELAY` `OUTPUT` mode, prevents UI ANR, supports emergency `LOW` preemption, and retries `LOW` once across transient binder deaths |
 | `registerGpioListener(...)` | `device.registerGpioListener(pin, listener)` + `unregisterGpioListener(pin, listener)` | Process-wide per-pin multiplexing + automatic recovery after system service restart |
@@ -83,7 +83,7 @@ dependencies {
 
 ### Network & Scheduled Power
 
-| `v1.x` | `v2.0.0` | Notes |
+| `v1.x` | `v2.1.0` | Notes |
 | :--- | :--- | :--- |
 | `com.suntek.entity.IpConfig` | `com.suntek.face.sdk.NetworkConfig` | Normalizes `null` DNS list cleanly |
 | `setStaticIp(IpConfig)` / `setDhcpIp()` | `setStaticIp(NetworkConfig)` / `setDhcpIp()` | Validates non-blank IP/mask/gateway before IPC |

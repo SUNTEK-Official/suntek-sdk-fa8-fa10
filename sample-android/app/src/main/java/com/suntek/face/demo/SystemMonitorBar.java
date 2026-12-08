@@ -12,10 +12,8 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,10 +31,15 @@ import java.util.regex.Pattern;
  */
 final class SystemMonitorBar {
     private static final long POLL_INTERVAL_MS = 2500L;
+    private static final File PROC_STAT_FILE = new File("/proc/stat");
+    private static final File RKNPU_LOAD_FILE = new File("/sys/kernel/debug/rknpu/load");
     private static final Pattern RKNPU_CORE_PAT = Pattern.compile("Core\\d+:\\s*(\\d+)%");
     private static final Pattern DEVFREQ_LOAD_PAT = Pattern.compile("(\\d+)@");
 
     private final Activity activity;
+    private final ActivityManager activityManager;
+    private final ActivityManager.MemoryInfo memoryInfo = new ActivityManager.MemoryInfo();
+    private final byte[] ioBuf = new byte[512];
     private final LinearLayout cardView;
     private final TextView line1View;
     private final TextView line2View;
@@ -78,6 +81,7 @@ final class SystemMonitorBar {
 
     SystemMonitorBar(Activity activity, Runnable onCollapseChanged) {
         this.activity = activity;
+        this.activityManager = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
         this.onCollapseChanged = onCollapseChanged;
 
         cardView = new LinearLayout(activity);
@@ -190,12 +194,14 @@ final class SystemMonitorBar {
             scanNodesOnce();
             lastCpuPct = readCpuPercent();
             lastNpuPct = readNpuPercent();
-            lastNpuMhz = readNpuMhz();
             readMemoryInfo();
             lastSocC = readTempC(socTempFile);
-            lastCpuC = readMaxTempC(cpuTempFiles);
-            lastNpuC = readTempC(npuTempFile);
-            lastGpuC = readTempC(gpuTempFile);
+            if (!collapsed) {
+                lastNpuMhz = readNpuMhz();
+                lastCpuC = readMaxTempC(cpuTempFiles);
+                lastNpuC = readTempC(npuTempFile);
+                lastGpuC = readTempC(gpuTempFile);
+            }
             if (!destroyed) {
                 activity.runOnUiThread(() -> {
                     if (!destroyed) {
@@ -281,7 +287,7 @@ final class SystemMonitorBar {
     }
 
     private int readCpuPercent() {
-        String line = readFirstLine(new File("/proc/stat"));
+        String line = readFirstLine(PROC_STAT_FILE);
         if (line == null || !line.startsWith("cpu ")) {
             return -1;
         }
@@ -322,7 +328,7 @@ final class SystemMonitorBar {
     }
 
     private int readNpuPercent() {
-        String rknpu = readFirstLine(new File("/sys/kernel/debug/rknpu/load"));
+        String rknpu = readFirstLine(RKNPU_LOAD_FILE);
         if (rknpu != null) {
             Matcher m = RKNPU_CORE_PAT.matcher(rknpu);
             int maxPct = -1;
@@ -370,22 +376,20 @@ final class SystemMonitorBar {
     }
 
     private void readMemoryInfo() {
-        ActivityManager am = (ActivityManager) activity.getSystemService(Context.ACTIVITY_SERVICE);
-        if (am == null) {
+        if (activityManager == null) {
             return;
         }
-        ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
-        am.getMemoryInfo(mi);
-        if (mi.totalMem <= 0L) {
+        activityManager.getMemoryInfo(memoryInfo);
+        if (memoryInfo.totalMem <= 0L) {
             return;
         }
-        long used = Math.max(0L, mi.totalMem - mi.availMem);
-        lastMemPct = (int) Math.max(0, Math.min(100, Math.round(used * 100.0 / mi.totalMem)));
+        long used = Math.max(0L, memoryInfo.totalMem - memoryInfo.availMem);
+        lastMemPct = (int) Math.max(0, Math.min(100, Math.round(used * 100.0 / memoryInfo.totalMem)));
         lastMemUsedGb = used / (1024.0 * 1024.0 * 1024.0);
-        lastMemTotalGb = mi.totalMem / (1024.0 * 1024.0 * 1024.0);
+        lastMemTotalGb = memoryInfo.totalMem / (1024.0 * 1024.0 * 1024.0);
     }
 
-    private static double readTempC(File file) {
+    private double readTempC(File file) {
         if (file == null) {
             return Double.NaN;
         }
@@ -401,7 +405,7 @@ final class SystemMonitorBar {
         }
     }
 
-    private static double readMaxTempC(List<File> files) {
+    private double readMaxTempC(List<File> files) {
         double max = Double.NaN;
         for (File f : files) {
             double v = readTempC(f);
@@ -412,14 +416,20 @@ final class SystemMonitorBar {
         return max;
     }
 
-    private static String readFirstLine(File file) {
+    private String readFirstLine(File file) {
         if (file == null || !file.canRead()) {
             return null;
         }
-        try (BufferedReader br = new BufferedReader(
-                new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8))) {
-            String line = br.readLine();
-            return line != null ? line.trim() : null;
+        try (FileInputStream fis = new FileInputStream(file)) {
+            int n = fis.read(ioBuf);
+            if (n <= 0) {
+                return null;
+            }
+            int end = 0;
+            while (end < n && ioBuf[end] != '\n' && ioBuf[end] != '\r') {
+                end++;
+            }
+            return new String(ioBuf, 0, end, StandardCharsets.US_ASCII).trim();
         } catch (Throwable ignored) {
             return null;
         }

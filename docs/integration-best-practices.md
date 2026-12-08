@@ -1,6 +1,6 @@
 # Integration Best Practices
 
-Guidance for building reliable, production-grade Android applications with `suntek-face-sdk-v2.0.0.jar` on SUNTEK **FA8** and **FA10** terminals.
+Guidance for building reliable, production-grade Android applications with `suntek-face-sdk-v2.1.0.jar` on SUNTEK **FA8** and **FA10** terminals.
 
 ---
 
@@ -65,12 +65,13 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 
 ## 5. R8 / ProGuard Release Builds
 
-`sdk/suntek-face-sdk-v2.0.0.jar` embeds `META-INF/proguard/suntek-face-sdk.pro`. Under Android Gradle Plugin with `minifyEnabled true`:
+`sdk/suntek-face-sdk-v2.1.0.jar` embeds `META-INF/proguard/suntek-face-sdk.pro`. Under Android Gradle Plugin with `minifyEnabled true`:
 
 - All public API classes and enums in `com.suntek.face.sdk.**` are preserved.
 - Multiplexed native AIDL callback adapters (`Callbacks$Native*`) are preserved even when invoked via reflection.
 - Generic signatures (`List<String>`, `Map<String, String>`) are kept via `-keepattributes Signature,InnerClasses,EnclosingMethod`.
 - Missing compile-time platform classes (`android.os.ServiceManager`, `com.suntek.ISuntekManager*`, etc.) carry `-dontwarn` directives automatically.
+- **Optional Sample NFC JNI Driver**: Apps adopting the sample's `lc.jar` + `libcomPro.so` contactless reader integration must also preserve JNI entry points (`-keep class lc.** { *; }`, as shown in `sample-android/app/proguard-rules.pro`) and keep native `.so` files uncompressed (`useLegacyPackaging = false`).
 
 ---
 
@@ -90,3 +91,15 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
    - Some firmware builds require a `reboot()` for `StatusBarMode` changes to fully propagate to SystemUI; verify on your target device configuration.
 5. **System Service Restarts**:
    - If `system_server` restarts at runtime, the SDK detects binder death via `IBinder.DeathRecipient`, evicts the stale connection, and automatically re-registers active continuous Wiegand, GPIO, and KeyEvent listeners with exponential backoff.
+
+---
+
+## 7. Reference Sample Architecture & UI Performance Patterns
+
+`sample-android/` follows lightweight production patterns so customer teams can copy individual panels directly into kiosk apps without introducing UI jank:
+
+1. **Lazy Tab Inflation (`MainActivity.ensurePanelCreated`)**: Only the active tab is inflated on `onCreate()`, keeping cold startup around ~400 ms while secondary hardware tabs build on first selection.
+2. **Zero UI-Thread IPC or Native `.so` Loading**: Hardware panels inherit from `SdkPanelBase` (shared daemon `SHARED_IO` pool + pinned `TextView` console). Async background probes initialize NFC native libraries (`NfcReaderEngine.probeDriverAsync()`), camera rotation/fill-light hints (`DualCameraPanel`), `AudioManager` routes & stream volume sliders (`AudioPanel`), and LCD brightness readback (`SystemPanel`).
+3. **Coalesced PWM Slider Dispatch**: Fill-light `SeekBar` widgets use `UiKit.makeCoalescedLightBar()` backed by an `AtomicInteger` slot so rapid slider drags collapse into the latest target value rather than queuing redundant Binder calls.
+4. **Unified Streaming Audio Helper**: `AudioPanel.playPcm16()` consolidates `AudioTrack.MODE_STREAM` allocation, chunked writes, and `getPlaybackHeadPosition()` drain checks across tone generation and mic playback.
+5. **Low-GC Telemetry Polling**: `SystemMonitorBar` reuses a `byte[512]` sysfs read buffer and cached `ActivityManager.MemoryInfo`, skipping secondary thermal/frequency reads when collapsed.
