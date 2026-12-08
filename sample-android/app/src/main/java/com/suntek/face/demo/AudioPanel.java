@@ -23,13 +23,15 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Module 3: Audio & intercom test panel (pinned status output, off-UI-thread routing,
+ * Module 3: Audio & intercom test panel (pinned status output, off-UI-thread routing/probe,
  * volume sliders, AEC/NS probe, MODE_STREAM 1kHz tone, 3s record-playback, live loopback).
  */
 final class AudioPanel {
@@ -44,6 +46,7 @@ final class AudioPanel {
     private final Button btnModeComm;
     private final Button btnSpeaker;
     private final Button btnLoopback;
+    private final List<SliderBinding> sliderBindings = new ArrayList<>();
 
     private final ExecutorService routeExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "AudioRouteWorker");
@@ -55,11 +58,28 @@ final class AudioPanel {
     private final AtomicBoolean cancelTask = new AtomicBoolean(false);
     private final AtomicBoolean loopbackRunning = new AtomicBoolean(false);
     private volatile Thread activeAudioThread;
+    private volatile boolean aecAvailable = false;
+    private volatile boolean nsAvailable = false;
     private volatile boolean destroyed = false;
 
     private boolean routeSaved = false;
     private int savedMode = AudioManager.MODE_NORMAL;
     private boolean savedSpeakerLegacy = false;
+
+    private static final class SliderBinding {
+        final int streamType;
+        final String title;
+        final TextView label;
+        final SeekBar bar;
+        volatile int max = 1;
+
+        SliderBinding(int streamType, String title, TextView label, SeekBar bar) {
+            this.streamType = streamType;
+            this.title = title;
+            this.label = label;
+            this.bar = bar;
+        }
+    }
 
     AudioPanel(Activity activity, Runnable recordPermissionRequester) {
         this.activity = activity;
@@ -69,15 +89,13 @@ final class AudioPanel {
         rootView = new LinearLayout(activity);
         rootView.setOrientation(LinearLayout.VERTICAL);
 
-        final boolean aec = AcousticEchoCanceler.isAvailable();
-        final boolean ns = NoiseSuppressor.isAvailable();
         UiKit.PinnedOutputCard pinnedOut = UiKit.makePinnedOutputCard(
                 activity,
                 DemoI18n.t("音频 / 对讲状态与遥测（置顶）", "Audio & Intercom Telemetry (Pinned)"),
                 DemoI18n.t("重置", "Reset"),
-                v -> setStatus(formatHardwareStatus(aec, ns)));
+                v -> runRouteTask(() -> setStatus(formatHardwareStatus(aecAvailable, nsAvailable))));
         statusView = pinnedOut.outputView;
-        statusView.setText(formatHardwareStatus(aec, ns));
+        statusView.setText(DemoI18n.t("正在检测音频硬件能力...", "Probing audio hardware capabilities..."));
         rootView.addView(pinnedOut.root);
 
         ScrollView scrollRoot = new ScrollView(activity);
@@ -140,7 +158,33 @@ final class AudioPanel {
         actionCard.addView(row2);
         body.addView(actionCard);
 
-        updateRouteHighlights();
+        runRouteTask(() -> {
+            aecAvailable = AcousticEchoCanceler.isAvailable();
+            nsAvailable = NoiseSuppressor.isAvailable();
+            final String hwStatus = formatHardwareStatus(aecAvailable, nsAvailable);
+            final int[] maxes = new int[sliderBindings.size()];
+            final int[] curs = new int[sliderBindings.size()];
+            if (audioManager != null) {
+                for (int i = 0; i < sliderBindings.size(); i++) {
+                    int st = sliderBindings.get(i).streamType;
+                    maxes[i] = Math.max(1, audioManager.getStreamMaxVolume(st));
+                    curs[i] = Math.max(0, Math.min(maxes[i], audioManager.getStreamVolume(st)));
+                }
+            }
+            updateRouteHighlights();
+            activity.runOnUiThread(() -> {
+                if (destroyed) return;
+                statusView.setText(hwStatus);
+                for (int i = 0; i < sliderBindings.size(); i++) {
+                    SliderBinding b = sliderBindings.get(i);
+                    b.max = maxes[i];
+                    b.bar.setMax(maxes[i]);
+                    b.bar.setProgress(curs[i]);
+                    b.bar.setEnabled(true);
+                    b.label.setText(b.title + ": " + curs[i] + " / " + maxes[i]);
+                }
+            });
+        });
 
         btnModeNormal.setOnClickListener(v -> runRouteTask(() -> {
             if (audioManager == null) return;
@@ -320,17 +364,16 @@ final class AudioPanel {
         if (audioManager == null) {
             return;
         }
-        final int max = Math.max(1, audioManager.getStreamMaxVolume(streamType));
-        int cur = audioManager.getStreamVolume(streamType);
-        final TextView label = UiKit.makeInfoText(activity, title + ": " + cur + " / " + max);
+        final TextView label = UiKit.makeInfoText(activity, title + ": -- / --");
         SeekBar bar = new SeekBar(activity);
-        bar.setMax(max);
-        bar.setProgress(cur);
+        bar.setEnabled(false);
         bar.setPadding(UiKit.dp(activity, 6), UiKit.dp(activity, 6), UiKit.dp(activity, 6), UiKit.dp(activity, 10));
+        final SliderBinding binding = new SliderBinding(streamType, title, label, bar);
+        sliderBindings.add(binding);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                label.setText(title + ": " + progress + " / " + max);
+                label.setText(title + ": " + progress + " / " + binding.max);
                 if (fromUser) {
                     try {
                         audioManager.setStreamVolume(streamType, progress, 0);
@@ -348,6 +391,61 @@ final class AudioPanel {
         parent.addView(bar);
     }
 
+    private boolean playPcm16(byte[] pcm, int validBytes, int contentType,
+                              String initErrMsg, String writeErrPrefix, String cancelledMsg) throws InterruptedException {
+        int minOut = AudioTrack.getMinBufferSize(SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+        AudioTrack track = null;
+        try {
+            track = new AudioTrack.Builder()
+                    .setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(contentType)
+                            .build())
+                    .setAudioFormat(new AudioFormat.Builder()
+                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                            .setSampleRate(SAMPLE_RATE)
+                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                            .build())
+                    .setBufferSizeInBytes(Math.max(minOut > 0 ? minOut : 4096, 4096))
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .build();
+            if (track.getState() != AudioTrack.STATE_INITIALIZED) {
+                setStatus(initErrMsg);
+                return false;
+            }
+            track.play();
+            int offset = 0;
+            while (offset < validBytes && !cancelTask.get() && !destroyed) {
+                int len = Math.min(4096, validBytes - offset);
+                int written = track.write(pcm, offset, len);
+                if (written < 0) {
+                    setStatus(writeErrPrefix + written);
+                    return false;
+                }
+                offset += written;
+            }
+            if (cancelTask.get() || destroyed) {
+                setStatus(cancelledMsg);
+                return false;
+            }
+            track.stop();
+            int totalFrames = validBytes / 2;
+            long drainEnd = System.currentTimeMillis() + 1200L;
+            while (!cancelTask.get() && !destroyed
+                    && System.currentTimeMillis() < drainEnd
+                    && track.getPlaybackHeadPosition() < totalFrames) {
+                Thread.sleep(40);
+            }
+            return !cancelTask.get() && !destroyed;
+        } finally {
+            if (track != null) {
+                try { track.stop(); } catch (Throwable ignored) {}
+                track.release();
+            }
+        }
+    }
+
     private void playTestTone() {
         if (destroyed) {
             return;
@@ -359,66 +457,24 @@ final class AudioPanel {
         }
         cancelTask.set(false);
         Thread t = new Thread(() -> {
-            AudioTrack track = null;
             try {
                 setStatus(DemoI18n.t("正在播放 1kHz 正弦波测试音 (1.5秒)...", "Playing 1kHz sine tone (1.5s)..."));
                 int totalSamples = (int) (SAMPLE_RATE * 1.5);
-                short[] pcm = new short[totalSamples];
+                byte[] pcm = new byte[totalSamples * 2];
                 for (int i = 0; i < totalSamples; i++) {
-                    pcm[i] = (short) (Math.sin(2.0 * Math.PI * 1000.0 * i / SAMPLE_RATE) * 12000);
+                    short s = (short) (Math.sin(2.0 * Math.PI * 1000.0 * i / SAMPLE_RATE) * 12000);
+                    pcm[2 * i] = (byte) (s & 0xFF);
+                    pcm[2 * i + 1] = (byte) ((s >>> 8) & 0xFF);
                 }
-                int minBuf = AudioTrack.getMinBufferSize(SAMPLE_RATE,
-                        AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                if (minBuf <= 0) {
-                    minBuf = 4096;
+                if (playPcm16(pcm, pcm.length, AudioAttributes.CONTENT_TYPE_SONIFICATION,
+                        DemoI18n.t("❌ AudioTrack 初始化失败", "❌ AudioTrack init failed"),
+                        DemoI18n.t("❌ AudioTrack 写入错误 code=", "❌ AudioTrack write error code="),
+                        DemoI18n.t("1kHz 测试音已中断", "1kHz test tone cancelled"))) {
+                    setStatus(DemoI18n.t("✅ 1kHz 测试音播放完毕", "✅ 1kHz test tone completed"));
                 }
-                track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(SAMPLE_RATE)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build())
-                        .setBufferSizeInBytes(Math.max(minBuf, 4096))
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
-                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
-                    setStatus(DemoI18n.t("❌ AudioTrack 初始化失败", "❌ AudioTrack init failed"));
-                    return;
-                }
-                track.play();
-                int offset = 0;
-                while (offset < pcm.length && !cancelTask.get() && !destroyed) {
-                    int count = Math.min(2048, pcm.length - offset);
-                    int written = track.write(pcm, offset, count);
-                    if (written < 0) {
-                        setStatus(DemoI18n.t("❌ AudioTrack 写入错误 code=", "❌ AudioTrack write error code=") + written);
-                        return;
-                    }
-                    offset += written;
-                }
-                if (!cancelTask.get() && !destroyed) {
-                    track.stop();
-                    long drainEnd = System.currentTimeMillis() + 1200L;
-                    while (!cancelTask.get() && !destroyed
-                            && System.currentTimeMillis() < drainEnd
-                            && track.getPlaybackHeadPosition() < totalSamples) {
-                        Thread.sleep(40);
-                    }
-                }
-                setStatus(cancelTask.get()
-                        ? DemoI18n.t("1kHz 测试音已中断", "1kHz test tone cancelled")
-                        : DemoI18n.t("✅ 1kHz 测试音播放完毕", "✅ 1kHz test tone completed"));
             } catch (Throwable th) {
                 setStatus(DemoI18n.t("❌ 播放测试音异常: ", "❌ Tone playback error: ") + th.getMessage());
             } finally {
-                if (track != null) {
-                    try { track.stop(); } catch (Throwable ignored) {}
-                    track.release();
-                }
                 activeAudioThread = null;
                 workerBusy.set(false);
             }
@@ -440,7 +496,6 @@ final class AudioPanel {
         cancelTask.set(false);
         Thread t = new Thread(() -> {
             AudioRecord rec = null;
-            AudioTrack track = null;
             try {
                 int minRec = AudioRecord.getMinBufferSize(SAMPLE_RATE,
                         AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -485,6 +540,8 @@ final class AudioPanel {
                     }
                 }
                 rec.stop();
+                rec.release();
+                rec = null;
                 if (cancelTask.get() || destroyed) {
                     setStatus(DemoI18n.t("录音任务已取消", "Recording cancelled"));
                     return;
@@ -495,70 +552,26 @@ final class AudioPanel {
                     setStatus(DemoI18n.t("⚠️ 未采集到有效音频数据", "⚠️ No valid PCM data captured"));
                     return;
                 }
-                int totalFrames = validBytes / 2;
                 double db = peak > 0 ? 20.0 * Math.log10(peak / 32767.0) : -96.0;
                 setStatus(String.format(Locale.US,
                         DemoI18n.t("🔊 录音完成 (%d 字节, Peak=%d, %.1f dBFS)，正在回放...",
                                 "🔊 Captured %d bytes (Peak=%d, %.1f dBFS), playing back..."),
                         validBytes, peak, db));
 
-                int minOut = AudioTrack.getMinBufferSize(SAMPLE_RATE,
-                        AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
-                if (minOut <= 0) {
-                    minOut = 4096;
+                if (playPcm16(recorded, validBytes, AudioAttributes.CONTENT_TYPE_SPEECH,
+                        DemoI18n.t("❌ 回放 AudioTrack 初始化失败", "❌ Playback AudioTrack init failed"),
+                        DemoI18n.t("❌ 回放写入错误 code=", "❌ Playback write error code="),
+                        DemoI18n.t("录音回放已取消", "Record playback cancelled"))) {
+                    setStatus(String.format(Locale.US,
+                            DemoI18n.t("✅ 3秒录音与回放完成 | 峰值=%d (%.1f dBFS)", "✅ 3s record & playback done | Peak=%d (%.1f dBFS)"),
+                            peak, db));
                 }
-                track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(SAMPLE_RATE)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build())
-                        .setBufferSizeInBytes(Math.max(minOut, 4096))
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
-                if (track.getState() != AudioTrack.STATE_INITIALIZED) {
-                    setStatus(DemoI18n.t("❌ 回放 AudioTrack 初始化失败", "❌ Playback AudioTrack init failed"));
-                    return;
-                }
-                track.play();
-                int offset = 0;
-                while (offset < validBytes && !cancelTask.get() && !destroyed) {
-                    int len = Math.min(4096, validBytes - offset);
-                    int written = track.write(recorded, offset, len);
-                    if (written < 0) {
-                        setStatus(DemoI18n.t("❌ 回放写入错误 code=", "❌ Playback write error code=") + written);
-                        return;
-                    }
-                    offset += written;
-                }
-                if (cancelTask.get() || destroyed) {
-                    setStatus(DemoI18n.t("录音回放已取消", "Record playback cancelled"));
-                    return;
-                }
-                track.stop();
-                long drainEnd = System.currentTimeMillis() + 1200L;
-                while (!cancelTask.get() && !destroyed
-                        && System.currentTimeMillis() < drainEnd
-                        && track.getPlaybackHeadPosition() < totalFrames) {
-                    Thread.sleep(40);
-                }
-                setStatus(String.format(Locale.US,
-                        DemoI18n.t("✅ 3秒录音与回放完成 | 峰值=%d (%.1f dBFS)", "✅ 3s record & playback done | Peak=%d (%.1f dBFS)"),
-                        peak, db));
             } catch (Throwable th) {
                 setStatus(DemoI18n.t("❌ 录音回放异常: ", "❌ Record/playback error: ") + th.getMessage());
             } finally {
                 if (rec != null) {
                     try { rec.stop(); } catch (Throwable ignored) {}
                     rec.release();
-                }
-                if (track != null) {
-                    try { track.stop(); } catch (Throwable ignored) {}
-                    track.release();
                 }
                 activeAudioThread = null;
                 workerBusy.set(false);

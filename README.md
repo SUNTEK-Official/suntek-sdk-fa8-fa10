@@ -10,13 +10,13 @@
   <h1>SUNTEK FA8 / FA10 Biometric Access Terminal SDK</h1>
 
   <p>
-    <strong>Official Hardware &amp; System SDK (`v2.0.0`)</strong> &middot; <em>Enjoy Smarter Service</em><br>
-    Unified Java 8 Android SDK and 8-module sample application shared by <strong>FA8</strong> and <strong>FA10</strong> terminals running Android 14 with the unified <code>suntek</code> system service.
+    <strong>Official Hardware &amp; System SDK (`v2.1.0`)</strong> &middot; <em>Enjoy Smarter Service</em><br>
+    Unified Java 8 Android SDK and 9-module sample application shared by <strong>FA8</strong> and <strong>FA10</strong> terminals running Android 14 with the unified <code>suntek</code> system service.
   </p>
 
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Commercial_SDK-172A88?style=for-the-badge" alt="License"></a>
-    <a href="https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases"><img src="https://img.shields.io/badge/SDK-v2.0.0-F39800?style=for-the-badge" alt="SDK v2.0.0"></a>
+    <a href="https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases"><img src="https://img.shields.io/badge/SDK-v2.1.0-F39800?style=for-the-badge" alt="SDK v2.1.0"></a>
     <img src="https://img.shields.io/badge/Android-API_26%E2%80%9334_(Java_8)-2563EB?style=for-the-badge" alt="Platform">
     <a href="https://www.suntekai.com/products/suntek-facial-recognition-biometric-machine-fa8/"><img src="https://img.shields.io/badge/Products-FA8_%7C_FA10-18339F?style=for-the-badge" alt="Official Website"></a>
     <a href="mailto:support@suntekai.com"><img src="https://img.shields.io/badge/Support-support%40suntekai.com-0B1437?style=for-the-badge" alt="Support"></a>
@@ -41,11 +41,11 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 | Firmware Generation | How to Identify (`adb shell`) | Recommended Branch & Release | SDK Package & Entry Point |
 | :--- | :--- | :--- | :--- |
-| **Current Unified Firmware** (`suntek` system service, API >= 1.0) | `adb shell service list \| grep suntek` returns `suntek: [com.suntek.ISuntekManager]`<br>(e.g., FA10 `SUNTEK_FA10_Android14_v1.0.0_20261202` and newer, including `20261204`; migrated FA8 builds) | **`main` -> [`v2.0.0`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases)** | `sdk/suntek-face-sdk-v2.0.0.jar`<br>`com.suntek.face.sdk.SuntekFaceDevice` |
+| **Current Unified Firmware** (`suntek` system service, API >= 1.0) | `adb shell service list \| grep suntek` returns `suntek: [com.suntek.ISuntekManager]`<br>(e.g., FA10 `SUNTEK_FA10_Android14_v1.0.0_20261202` and newer, including `20261204`; migrated FA8 builds) | **`main` -> [`v2.1.0`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases)** | `sdk/suntek-face-sdk-v2.1.0.jar`<br>`com.suntek.face.sdk.SuntekFaceDevice` |
 | **Legacy Firmware** (Pre-`suntek` service migration) | `service list` does **not** contain `suntek` | **[`legacy/v1`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/tree/legacy/v1) -> [`v1.0.0` Release](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/tag/v1.0.0)** | `FA8API-SUNTEK.jar` (`com.suntek.SUNTEK`) / legacy AAR |
 
 > [!IMPORTANT]
-> `v2.0.0` checks runtime capability (`suntek` service availability and `getApiVersion() >= 1.0`) rather than pinning a single firmware build date. All future firmware builds preserving the `com.suntek.ISuntekManager` (`apiVersion >= 1.0`) contract remain compatible without updating your SDK JAR. Upgrading from `v1.x`? Read [docs/migration-v1-to-v2.md](./docs/migration-v1-to-v2.md).
+> `v2.1.0` checks runtime capability (`suntek` service availability and `getApiVersion() >= 1.0`) rather than pinning a single firmware build date. All future firmware builds preserving the `com.suntek.ISuntekManager` (`apiVersion >= 1.0`) contract remain compatible without updating your SDK JAR. Upgrading from `v1.x`? Read [docs/migration-v1-to-v2.md](./docs/migration-v1-to-v2.md).
 
 ---
 
@@ -83,7 +83,7 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 ## Architecture & Engineering Highlights
 
-- **Single Zero-Stub JAR (`suntek-face-sdk-v2.0.0.jar`)**: Pure Java 8 bytecode (`class` major version 52), works in Android Gradle projects (`minSdk 26+` in sample, `Java 8+` compatible) without requiring Android framework hidden API stubs at compile time.
+- **Single Zero-Stub JAR (`suntek-face-sdk-v2.1.0.jar`)**: Pure Java 8 bytecode (`class` major version 52), works in Android Gradle projects (`minSdk 26+` in sample, `Java 8+` compatible) without requiring Android framework hidden API stubs at compile time.
 - **Built-in Binder & Firmware Resilience**:
   - Single-slot Wiegand reader state machine (`startWiegandReader` / `stopWiegandReader`) with generation fencing and `IBinder.DeathRecipient` auto-recovery across system service restarts.
   - Process-wide multiplexed callbacks for GPIO and KeyEvent listeners, plus non-blocking UI-safe `release()` teardown.
@@ -94,7 +94,7 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 ```mermaid
 flowchart LR
-    App["Your Android App (com.yourcompany.app)"] --> SDK["suntek-face-sdk-v2.0.0.jar (SuntekFaceDevice)"]
+    App["Your Android App (com.yourcompany.app)"] --> SDK["suntek-face-sdk-v2.1.0.jar (SuntekFaceDevice)"]
     SDK -->|Binder IPC: service 'suntek'| Svc["Android Framework (com.suntek.ISuntekManager)"]
     Svc --> HW["Relay, Wiegand, GPIO, Fill Lights, Display, Network, RTC, Watchdog"]
 ```
@@ -106,18 +106,26 @@ flowchart LR
 ```text
 suntek-sdk-fa8-fa10/
 ├── sdk/
-│   └── suntek-face-sdk-v2.0.0.jar          # Prebuilt Java 8 SDK with bundled consumer ProGuard rules
-├── sample-android/                       # Standard Android Studio / Gradle project (8-module Light-theme Demo)
+│   └── suntek-face-sdk-v2.1.0.jar          # Prebuilt Java 8 SDK with bundled consumer ProGuard rules
+├── sample-android/                       # Standard Android Studio / Gradle project (9-module Light-theme Demo)
 │   ├── build.gradle
 │   ├── settings.gradle
 │   └── app/
-│       ├── build.gradle                  # Directly depends on ../../sdk/suntek-face-sdk-v2.0.0.jar
+│       ├── build.gradle                  # Depends on ../../sdk/suntek-face-sdk-v2.1.0.jar (+ optional sample libs/lc.jar)
+│       ├── libs/lc.jar                   # Optional peripheral NFC reader bridge (sample diagnostics only)
+│       ├── src/main/jniLibs/             # libcomPro.so (arm64-v8a, armeabi-v7a) for optional NFC reader sample
 │       └── src/main/java/com/suntek/face/demo/
+│           ├── MainActivity.java         # Lazy tab inflation shell, permissions & HID KeyEvent dispatch
+│           ├── SdkPanelBase.java         # Shared daemon I/O pool (SHARED_IO) & pinned output base class
+│           ├── NfcReaderEngine.java      # Multi-protocol NFC reader engine (lc_card + NTAG/NDEF TLV parser)
+│           ├── BarcodeScannerAnalyzer.java # AIM symbology, 1D check-digit & QR/decode throughput analyzer
+│           ├── NfcScanPanel.java         # Separated NFC Reader / Barcode Scanner sub-tabs & relay unlock toggle
+│           └── ...                       # AutoCheckPanel, DualCameraPanel, AudioPanel, Relay/GPIO/UART/System panels
 ├── docs/
 │   ├── api-reference.md                  # Complete Java API reference across all 11 functional groups
 │   ├── hardware-and-peripherals.md       # GPIO pins, lights, Camera2 dual 1080p, audio, UART/RS485, USB HID
 │   ├── integration-best-practices.md     # Lifecycle cleanup, R8 release builds, threading & caveats
-│   └── migration-v1-to-v2.md             # Upgrading from v1.0.0 (FA8API-SUNTEK.jar / SdkApi) to v2.0.0
+│   └── migration-v1-to-v2.md             # Upgrading from v1.0.0 (FA8API-SUNTEK.jar / SdkApi) to v2.1.0
 ├── assets/                               # Official product imagery & banners
 ├── COMPATIBILITY.json                    # Machine-readable SDK compatibility declaration
 ├── CHANGELOG.md
@@ -132,11 +140,11 @@ suntek-sdk-fa8-fa10/
 
 ### Step 1: Add the SDK JAR
 
-Copy `sdk/suntek-face-sdk-v2.0.0.jar` into your app module's `app/libs/` folder:
+Copy `sdk/suntek-face-sdk-v2.1.0.jar` into your app module's `app/libs/` folder:
 
 ```groovy
 dependencies {
-    implementation files('libs/suntek-face-sdk-v2.0.0.jar')
+    implementation files('libs/suntek-face-sdk-v2.1.0.jar')
 }
 ```
 
@@ -206,26 +214,34 @@ cd sample-android
 ./gradlew assembleDebug assembleRelease
 ```
 
-Install and launch the 19-group automated hardware & SDK self-check via ADB:
+Install and launch the automated self-check or jump directly to any demo tab via ADB:
 
 ```bash
-adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb install -r -g app/build/outputs/apk/release/app-release.apk
 adb shell am start -W -n com.suntek.face.demo/.MainActivity --es lang en --ez auto_run true
 adb shell cat /sdcard/Android/data/com.suntek.face.demo/files/sdk_test_report.txt
+
+# Direct tab shortcuts: auto | camera | audio | relay | gpio | nfc | scan | serial | network | system
+adb shell am start -W -n com.suntek.face.demo/.MainActivity --es lang en --es initial_tab nfc
 ```
+
+`sample-android/` is built as a customer reference implementation: tabs inflate lazily on first selection (`MainActivity.ensurePanelCreated()`), all Binder IPC and native JNI probes execute off the UI thread on shared background pools (`SdkPanelBase.SHARED_IO`), and LED sliders coalesce rapid drag events to keep UI frames smooth.
 
 ### Included Demo Modules (`com.suntek.face.demo`)
 
 1. **Auto Check (`AutoCheckPanel`)**: 19-group non-destructive diagnostic suite covering `suntek` binding, GPIO/Relay/LED round-trips with strict restoration, Wiegand, UART `O_NONBLOCK`, Camera2, USB HID, Wi-Fi/BLE, and silent-install broadcast checks.
-2. **Dual Camera (`DualCameraPanel`)**: Concurrent RGB (`Cam 0`) + IR (`Cam 1`) Camera2 preview up to dual `1920x1080` (`1080x1920` portrait), preset resolution switcher, rotation/mirror calibration, live FPS telemetry, and synchronized fill-light sliders.
-3. **Audio (`AudioPanel`)**: Background-threaded `AudioManager` mode/speaker routing, hardware AEC/NS probing, 1 kHz `MODE_STREAM` tone generation, 3-second mic record-and-playback, and live loopback dBFS telemetry.
+2. **Dual Camera (`DualCameraPanel`)**: Concurrent RGB (`Cam 0`) + IR (`Cam 1`) Camera2 preview up to dual `1920x1080` (`1080x1920` portrait), preset resolution switcher, rotation/mirror calibration, live FPS telemetry, and shared-executor fill-light sliders.
+3. **Audio (`AudioPanel`)**: Off-UI-thread `AudioManager` mode/speaker routing and volume slider initialization, hardware AEC/NS probing, unified `MODE_STREAM` 1 kHz tone & 3-second mic record-and-playback, and live loopback dBFS telemetry.
 4. **Relay & LED (`RelayLightPanel`)**: `RELAY(20)` async pulse/read/write, red/green status LED toggles, and coalesced white/IR PWM brightness sliders.
 5. **GPIO & Wiegand (`GpioWiegandPanel`)**: Direction configuration (`INPUT`/`OUTPUT`), multiplexed `GpioListener`, Wiegand reader/writer mode toggle, continuous reader, and Wiegand-26/34 transmission.
-6. **UART & USB (`SerialUsbPanel`)**: Non-blocking `/dev/ttyS*` probe and loopback test, `UsbManager` + `/dev/hidraw*` enumeration, and key/scanner event capture.
-7. **Network & APK (`NetworkInstallPanel`)**: Ethernet static/DHCP config (`NetworkConfig`), Wi-Fi/BLE status, and silent APK install + package broadcast receiver.
-8. **System & Power (`SystemPanel`)**: Device/storage/key inspection, LCD brightness, screen sleep/wake, screenshot trigger, nav/status bar visibility, RTC power-on/off schedule inspection/testing, watchdog, and reboot/shutdown actions.
+6. **NFC & Scan (`NfcScanPanel`)**: Separated **NFC Reader** and **Barcode Scanner** sub-tabs:
+   - **NFC Reader**: Fast `lc_card()` Type-A detection (default ISO 14443-A at `200ms` poll, with optional 14443-B / 15693 / FeliCa), UID dedup prior to EEPROM reads, 16-byte `lc_read()` / bounded `lc_read_NTag()` NTAG reading with `0xFE` TLV NDEF parsing, Mifare Classic sector auth, and ISO 14443-4 APDU/DESFire inspection.
+   - **Barcode Scanner**: USB HID keyboard-wedge (`dispatchKeyEvent`) and non-blocking UART `/dev/ttyS*` capture with decode/transfer latency (`ms`), character throughput (`cps`), AIM symbology ID parsing, 1D GS1 Mod-10 verification, and QR version estimation. Door-unlock trigger (`pulseRelayAsync(1500ms)`) defaults to **OFF** on both sub-tabs.
+7. **UART & USB (`SerialUsbPanel`)**: Non-blocking `/dev/ttyS*` probe and loopback test, `UsbManager` + `/dev/hidraw*` enumeration, and key/scanner event capture.
+8. **Network & APK (`NetworkInstallPanel`)**: Ethernet static/DHCP config (`NetworkConfig`), Wi-Fi/BLE status, and silent APK install + package broadcast receiver.
+9. **System & Power (`SystemPanel`)**: Device/storage/key inspection, asynchronous LCD brightness readback & dimming, screen sleep/wake, screenshot trigger, nav/status bar visibility, RTC power-on/off schedule inspection/testing, watchdog, and reboot/shutdown actions.
 
-A collapsible bottom **SystemMonitorBar** continuously displays CPU %, NPU utilization & clock, RAM usage, and thermal zone temperatures.
+A collapsible bottom **SystemMonitorBar** continuously displays CPU %, NPU utilization & clock, RAM usage, and thermal zone temperatures with reusable buffers and collapsed-state sensor skipping.
 
 ---
 
@@ -242,7 +258,7 @@ A collapsible bottom **SystemMonitorBar** continuously displays CPU %, NPU utili
 
 ## Downloads & Integrity Verification
 
-Prebuilt `suntek-face-sdk-v2.0.0.jar`, prebuilt demo APK (`suntek-face-demo-v2.0.0.apk`), and legacy `v1.0.0` archives are published under [**GitHub Releases**](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases). Always verify release checksums before production packaging:
+Prebuilt `suntek-face-sdk-v2.1.0.jar`, prebuilt demo APK (`suntek-face-demo-v2.1.0.apk`), and legacy `v1.0.0` archives are published under [**GitHub Releases**](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases). Always verify release checksums before production packaging:
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt
@@ -253,8 +269,8 @@ shasum -a 256 -c SHA256SUMS.txt
 ## Troubleshooting & FAQ
 
 <details>
-<summary><b>How do I know if my device needs v2.0.0 (`main`) or v1.0.0 (`legacy/v1`)?</b></summary>
-<p>Run <code>adb shell service list | grep suntek</code>. Firmware returning <code>suntek: [com.suntek.ISuntekManager]</code> uses <strong>v2.0.0</strong> (<code>com.suntek.face.sdk.SuntekFaceDevice</code>). Firmware without the <code>suntek</code> service uses the <strong>v1.0.0</strong> archive on the <code>legacy/v1</code> branch.</p>
+<summary><b>How do I know if my device needs v2.1.0 (`main`) or v1.0.0 (`legacy/v1`)?</b></summary>
+<p>Run <code>adb shell service list | grep suntek</code>. Firmware returning <code>suntek: [com.suntek.ISuntekManager]</code> uses <strong>v2.1.0</strong> (<code>com.suntek.face.sdk.SuntekFaceDevice</code>). Firmware without the <code>suntek</code> service uses the <strong>v1.0.0</strong> archive on the <code>legacy/v1</code> branch.</p>
 </details>
 
 <details>
@@ -264,7 +280,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 <details>
 <summary><b>Does FA8 / FA10 support Android native NFC (`NfcAdapter`)?</b></summary>
-<p>Standard Android <code>android.hardware.nfc</code> is not present on tested FA10 units; card and QR readers connect via <strong>USB HID</strong> (<code>UsbManager</code> / <code>InputDevice</code> / <code>/dev/hidraw*</code>), <strong>Wiegand</strong> (<code>startWiegandReader</code>), or <strong>UART/RS485</strong> (<code>/dev/ttyS*</code>). See the <a href="./docs/hardware-and-peripherals.md">Hardware &amp; Peripherals Guide</a>.</p>
+<p>Standard Android <code>android.hardware.nfc</code> is not built into tested FA10 hardware; contactless card readers and 2D scanners attach via <strong>USB</strong> (vendor JNI driver such as <code>lc.jar</code> + <code>libcomPro.so</code>, or USB HID <code>/dev/hidraw*</code> / <code>InputDevice</code>), <strong>Wiegand</strong> (<code>startWiegandReader</code>), or <strong>UART/RS485</strong> (<code>/dev/ttyS*</code>). See <a href="./docs/hardware-and-peripherals.md#6-integrated-usbuart-nfc-reader--barcode--qr-scanner-reference">Hardware &amp; Peripherals Guide &sect;6</a>.</p>
 </details>
 
 <details>
@@ -278,7 +294,6 @@ shasum -a 256 -c SHA256SUMS.txt
 
 - **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
 - **Technical Support**: [support@suntekai.com](mailto:support@suntekai.com)
-- **Bug Reports**: [Open an Issue](https://github.com/SUNTEK-Official/.github/issues/new/choose)
 - **Security Disclosures**: [SECURITY.md](https://github.com/SUNTEK-Official/.github/blob/main/SECURITY.md)
 
 ---

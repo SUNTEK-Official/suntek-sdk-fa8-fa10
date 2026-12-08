@@ -1,6 +1,6 @@
-# SUNTEK Face Terminal SDK (`v2.0.0`) API Reference
+# SUNTEK Face Terminal SDK (`v2.1.0`) API Reference
 
-Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.0.0.jar`). All remote methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failures, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls.
+Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1.0.jar`). All remote methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failures, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls.
 
 ---
 
@@ -28,7 +28,7 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.0
 | :--- | :--- | :--- |
 | `getInstance()` | `static SuntekFaceDevice` | Returns the process-wide singleton |
 | `isAvailable()` | `static boolean` | Returns `true` when the `suntek` Binder service is registered and alive; safe on non-SUNTEK devices |
-| `getSdkVersion()` | `static String` | Returns `SdkBuildInfo.SDK_VERSION` (`"2.0.0"`) |
+| `getSdkVersion()` | `static String` | Returns `SdkBuildInfo.SDK_VERSION` (`"2.1.0"`) |
 | `getTargetFirmware()` | `static String` | Returns `SdkBuildInfo.TARGET_FIRMWARE` |
 | `getBoundServiceName()` | `static String` | Returns `"suntek"` if bound, otherwise `null` |
 | `getBoundInterfaceName()` | `static String` | Returns `"com.suntek.ISuntekManager"` if bound, otherwise `null` |
@@ -190,7 +190,7 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.0
 ### Models
 
 - **`NetworkConfig`**: `public String ip, mask, gateway; public List<String> dnsList;` (`safeDnsList()` returns non-null unmodifiable copy)
-- **`StorageVolume`**: `public int type, path, totalSize, freeSize;` (`TYPE_MEMORY=1`, `TYPE_LOCAL_STORAGE=2`, `TYPE_TFCARD=3`, `TYPE_USB_STORAGE=4`; `typeName()`)
+- **`StorageVolume`**: `public int type; public String path; public long totalSize; public long freeSize;` (`TYPE_MEMORY=1`, `TYPE_LOCAL_STORAGE=2`, `TYPE_TFCARD=3`, `TYPE_USB_STORAGE=4`; `typeName()`)
 - **`AlarmConfig`**: `public boolean enabled; public int type; public String weekdays, timeOff, timeOn;`
 
 ### HardwareFeature

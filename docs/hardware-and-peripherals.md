@@ -1,6 +1,6 @@
 # Hardware & Peripherals Integration Guide
 
-Hardware integration notes for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.0.0.jar` + standard Android APIs).
+Hardware integration notes for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.1.0.jar` + standard Android APIs).
 
 ---
 
@@ -76,7 +76,7 @@ Audio uses standard Android SDK APIs (`MODIFY_AUDIO_SETTINGS`, `RECORD_AUDIO`):
 
 ---
 
-## 5. Serial / RS485, Wiegand, USB HID & NFC
+## 5. Serial / RS485, Wiegand & Bluetooth
 
 - **UART / RS485**:
   - Tested FA10 units expose `/dev/ttyS0`, `/dev/ttyS1`, `/dev/ttyS3`, `/dev/ttyS6`, `/dev/ttyS7` (symlinked to `/dev/ttyXS*`, mode `0777` `crwxrwxrwx`).
@@ -84,15 +84,67 @@ Audio uses standard Android SDK APIs (`MODIFY_AUDIO_SETTINGS`, `RECORD_AUDIO`):
 - **Wiegand Input / Output**:
   - Supports `WiegandFormat.WIEGAND_26` and `WiegandFormat.WIEGAND_34`. On `20261204` firmware, dual-channel Wiegand I/O stays ready concurrently (`setWiegandMode` returns `true` and `readWiegandMode` returns `UNKNOWN(-1)` without requiring mode switching).
   - Prefer `device.startWiegandReader(callback)` / `device.stopWiegandReader()` over raw loops.
-- **USB Peripherals, HID Card Readers & NFC**:
-  - Standard `android.hardware.nfc` (`NfcAdapter`) is not built into tested FA10 hardware; integrated RF card readers and QR scanners are connected internally/externally over **USB HID** (`UsbManager`, `InputDevice` key events, `/dev/hidraw*`), **Wiegand**, or **RS485**.
+- **Bluetooth Permission Guard**:
   - On Android 12+ (`API 31+`), guard Bluetooth status queries behind `BLUETOOTH_CONNECT` runtime permission before calling `BluetoothAdapter.getState()`.
 
 ---
 
-## 6. Optional System Telemetry (Linux Sysfs)
+## 6. Integrated USB/UART NFC Reader & Barcode / QR Scanner Reference
 
-`SystemMonitorBar.java` in `sample-android/` demonstrates optional read-only sysfs telemetry (guarded gracefully if any node is absent on a specific kernel/board):
+Standard Android `android.hardware.nfc` (`NfcAdapter`) is not built into tested FA10 hardware. Instead, card readers and 2D barcode/QR scanners connect over **USB** or **UART** (`RS485`), leaving `sdk/suntek-face-sdk-v2.1.0.jar` 100% pure with zero third-party peripheral blobs. `sample-android/` demonstrates full peripheral integration in `NfcScanPanel.java`, `NfcReaderEngine.java`, and `BarcodeScannerAnalyzer.java`.
+
+### Verified FA10 Peripheral Hardware
+
+| Peripheral | Connection | Verified USB VID:PID / Interface | Notes |
+| :--- | :--- | :--- | :--- |
+| **Contactless NFC Card Reader** | Internal USB (optional UART `/dev/ttyS*`) | `0483:4C43` (Firmware `M13-PRO-COMU-00-00 V1.9.74.c`) | Driven in `sample-android/` via optional `app/libs/lc.jar` + `libcomPro.so` (`arm64-v8a` / `armeabi-v7a`) |
+| **2D Barcode / QR Scanner** | Internal USB HID Keyboard Wedge (or UART) | `060E:16C7` (`InputDevice` / `/dev/ttyS*`) | Supports AIM symbology IDs (when scanner prefix is enabled), UTF-8 payloads, `ENTER`/`TAB` terminators |
+
+> [!NOTE]
+> Declare `<uses-feature android:name="android.hardware.usb.host" android:required="false" />` in `AndroidManifest.xml` when enumerating `UsbManager` devices, and retain `-keep class lc.** { *; }` in ProGuard rules if you include `lc.jar` + `libcomPro.so` in your own release build.
+
+### NFC Protocol & Latency Tuning (`NfcReaderEngine.java`)
+
+Each native USB control transfer on `libcomPro.so` incurs ~45–50 ms hardware round-trip overhead. To achieve low-latency polling and eliminate multi-second stalls on live terminals, `NfcReaderEngine` applies four key engineering patterns:
+
+| Tuning Practice | Implementation in `NfcReaderEngine.java` | Why It Matters |
+| :--- | :--- | :--- |
+| **ISO 14443-A Fast Path by Default** | Enable ISO 14443-A only at `200 ms` poll interval; skip `lc_rfReset()` on single-protocol polls | Avoids extra RF reset and ISO 14443-B / 15693 / FeliCa idle timeouts on every cycle |
+| **Persistent Handle + Direct `lc_card()`** | Keep `lc_init_ex()` handle open across polls; call `lc_card()` directly and return `null` immediately on miss | Avoids slow fallback polling when no card is on the antenna or a card leaves at the RF edge |
+| **UID Deduplication Before EEPROM Read** | Check `isDuplicatePresent(uidHex, skipDup, cooldownMs)` right after UID detection | Prevents re-reading user pages/sectors while the same card stays presented during cooldown |
+| **Block Read + Strict `0xFE` TLV NDEF Parsing** | Try 16-byte `lc_read(handle, 3, blk0)` first; fall back to bounded `lc_read_NTag()` pages + `estimateEndPageFromPrefix()` + `hasTerminatorAfterTlv()` | Cuts Type-2 (NTAG213/215/216) round-trips, caps non-NDEF reads to 4 pages, and avoids fixed-buffer trailing-character corruption |
+| **DESFire AID Gating** | Only call `lc_getAIDs_desfire()` when `lc_getver_desfire()` returns `>= 7` version bytes | Skips wasted USB transfers on phone HCE / Type-4 tags returning a single `0x00` byte |
+
+#### Example: Trigger Door Unlock from NFC Detection
+
+```java
+// Initialize once (native library loads on NfcReaderEngine's worker thread)
+NfcReaderEngine nfcEngine = new NfcReaderEngine(new NfcReaderEngine.Listener() {
+    @Override public void onStatusChanged(boolean online, String message) { /* Update UI badge */ }
+
+    @Override public void onCardDetected(NfcReaderEngine.CardReadResult result) {
+        // Dispatched on worker thread; verify whitelist UID then unlock safely via SDK
+        if (SuntekFaceDevice.isAvailable() && isAuthorizedUid(result.uidHex)) {
+            SuntekFaceDevice.getInstance().pulseRelayAsync(1500L, null);
+        }
+    }
+
+    @Override public void onCardRemoved(String lastUidHex) { /* Clear card indicator */ }
+    @Override public void onLog(String message) { /* Append diagnostic log */ }
+});
+```
+
+### Barcode / QR Scanner Integration (`BarcodeScannerAnalyzer.java`)
+
+- **USB HID Keyboard Wedge**: Intercept `KeyEvent` (`ACTION_DOWN` and `ACTION_MULTIPLE`) inside `Activity.dispatchKeyEvent()`, measure inter-character frame latency from the first keystroke (`SystemClock.elapsedRealtimeNanos()`), and flush on `ENTER` / `NUMPAD_ENTER` (and optionally `TAB`) or idle timeout (`120 ms` / `200 ms`).
+- **UART Scanner Mode**: Open `/dev/ttyS*` non-blocking via `Os.open(..., O_RDWR | O_NONBLOCK)` and flush frames cleanly after an idle gap (`120 ms`).
+- **Payload & Performance Metrics**: `BarcodeScannerAnalyzer.analyze()` extracts optional AIM Symbology identifiers (`]Q1` QR Code, `]C1` GS1-128, `]E0` EAN-13, `]d2` DataMatrix, `]e0` PDF417), validates GS1 Mod-10 check digits (EAN-13 / UPC-A / EAN-8 / SSCC-18), estimates QR module version (`v1`–`v40`), classifies URLs / WeChat / Alipay payment codes / JSON / Wi-Fi URIs, and tracks `transferMs`, rolling `avgMs` / `minMs` / `maxMs`, and character rate (`chars/s`).
+
+---
+
+## 7. Optional System Telemetry (Linux Sysfs)
+
+`SystemMonitorBar.java` in `sample-android/` demonstrates optional read-only sysfs telemetry (guarded gracefully if any node is absent on a specific kernel/board), reusing a fixed `byte[512]` read buffer and cached `ActivityManager.MemoryInfo` while skipping secondary core/NPU frequency nodes when collapsed:
 
 - **CPU Usage**: `/proc/stat`
 - **RAM Usage**: `ActivityManager.MemoryInfo`
