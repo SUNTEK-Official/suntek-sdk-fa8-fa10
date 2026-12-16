@@ -1,45 +1,68 @@
 # Hardware & Peripherals Integration Guide
 
-Hardware integration notes for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.1.0.jar` + standard Android APIs).
+Hardware interface mapping and peripheral integration guide for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.1.0.jar` + standard Android / Linux APIs).
 
 ---
 
-## 1. GPIO, Relay, Light & USB Power Pin Map (`GpioPin`)
+## 1. External Hardware Interface & Pinout Map (FA8 & FA10)
 
-All pin indices defined in `com.suntek.face.sdk.GpioPin`:
+Standard **FA8** and **FA10** units share the same external cable harness and internal USB peripheral layout:
 
-| Constant | Index | Category | Notes |
+### External Pigtail Connectors
+
+| Interface | Connector / Terminal | Software Channel / SDK Constant | Access Method |
+| :--- | :--- | :--- | :--- |
+| **RS232 (Standard)** | `TX`, `RX`, `GND` | **`/dev/ttyS6`** (`-> /dev/ttyXS6`, permissions `0777`) | Standard Linux UART / `termios` (not in SDK JAR) |
+| **RS485 *(Custom BOM Option Only)*** | `A+`, `B-` *(optional hardware variant)* | Custom UART variant *(standard units ship with RS232 only)* | Contact `support@suntekai.com` if ordering RS485 hardware |
+| **5-Pin GPIO & Wiegand** | **Pin 1**: `GPIO4`<br>**Pin 2**: `GPIO5`<br>**Pin 3**: `GND`<br>**Pin 4**: `WGD1` (Data 1)<br>**Pin 5**: `WGD0` (Data 0) | **`GpioPin.GPIO_4`** (`3`)<br>**`GpioPin.GPIO_5`** (`4`)<br>Ground<br>Wiegand Data 1<br>Wiegand Data 0 | `SuntekFaceDevice`: `setGpioMode`, `readGpio`, `writeGpio`, `registerGpioListener`, `startWiegandReader`, `writeWiegand` |
+| **3-Pin Door Relay** | `NO`, `COM`, `NC` | **`GpioPin.RELAY`** (`20`) | `SuntekFaceDevice`: `pulseRelayAsync`, `pulseRelay`, `writeGpio` |
+
+> [!IMPORTANT]
+> On FA8 / FA10 firmware, `GPIO_4` (`3`) and `GPIO_5` (`4`) boot in `GpioMode.OUTPUT (HIGH)`. When connecting dry-contact inputs (door magnetic sensor, exit button, tamper switch), call `device.setGpioMode(pin, GpioMode.INPUT)` first before reading levels or registering `Callbacks.GpioListener`.
+>
+> Relay contact behavior: at idle (`GpioState.LOW`, `0`), **`COM–NC`** is closed; when energized (`GpioState.HIGH`, `1`, or during `pulseRelayAsync`), **`COM–NO`** is closed.
+
+### Internal USB Peripherals
+
+| Peripheral | Bus / Interface | USB `VID:PID` | Integration Path |
+| :--- | :--- | :--- | :--- |
+| **Contactless NFC Card Reader** | Internal USB | `0483:4C43` | Reference JNI bridge in `sample-android/` (`app/libs/lc.jar` + `libcomPro.so`) |
+| **2D Barcode / QR Scanner** | Internal USB HID Keyboard Wedge | `060E:16C7` | Standard Android `KeyEvent` / `InputDevice` |
+
+---
+
+## 2. Complete `GpioPin` Reference (`com.suntek.face.sdk.GpioPin`)
+
+In addition to the external pigtail pins (`GPIO_4`, `GPIO_5`, `RELAY`), `GpioPin` defines general platform constants shared across board revisions:
+
+| Constant | Index | Category | FA8 / FA10 Role |
 | :--- | :---: | :--- | :--- |
-| `GPIO_1` .. `GPIO_15` | `0` .. `14` | General-purpose / Door sensor I/O | Supports `GpioMode.INPUT` / `GpioMode.OUTPUT` and `Callbacks.GpioListener`; on FA10, `GPIO_1..GPIO_5` (`0..4`) are enabled by default |
-| `LIGHT_RED` | `15` | Status LED (Red) | Also `LightType.RED`; GPIO on/off backed (`read=0` or `255`) |
-| `LIGHT_GREEN` | `16` | Status LED (Green) | Also `LightType.GREEN`; GPIO on/off backed (`read=0` or `255`) |
-| `LIGHT_BLUE` | `17` | Status LED (Blue) | Also `LightType.BLUE`; check `isLightSupported(LightType.BLUE)` first (no channel on FA10/FA8) |
-| `LIGHT_WHITE` | `18` | White Fill Light | Also `LightType.WHITE`; PWM dimming `0..255` (confirmed on FA10 & FA8) |
-| `LIGHT_INFRARED` | `19` | IR Fill Light | Also `LightType.INFRARED`; PWM dimming `0..255` (supported on FA10; check `isLightSupported`) |
-| `RELAY` | `20` | Access Control Relay | Lock control (`HIGH` = energized, `LOW` = released); prefer `pulseRelayAsync()` |
-| `BELL` | `21` | Bell Output | Model/harness dependent; query `isGpioSupport(GpioPin.BELL)` |
-| `CASHBOX_0`, `CASHBOX_1` | `22`, `23` | Cashbox Output | Model dependent (`CASHBOX_0` disabled on FA10 access terminal) |
-| `LIGHT_BOARD_BLUE` | `24` | Onboard Top Blue LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
-| `USB_1` .. `USB_3` | `25` .. `27` | USB Port Power Controls | Enabled on FA10 |
-| `LIGHT_BOARD_RED` | `28` | Onboard Top Red LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
+| `GPIO_4`, `GPIO_5` | `3`, `4` | External 5-Pin Header (`Pin 1`, `Pin 2`) | External user I/O (`Pin 1=GPIO4`, `Pin 2=GPIO5`) |
+| `GPIO_1` .. `GPIO_3` | `0` .. `2` | Board-level GPIO | Internal / board-reserved (`GPIO_1..3` present in DT, not wired to external 5-pin pigtail) |
+| `GPIO_6` .. `GPIO_15` | `5` .. `14` | Platform-reserved GPIO | Check `device.isGpioSupport(pin)` before use |
+| `LIGHT_RED`, `LIGHT_GREEN`, `LIGHT_BLUE` | `15`, `16`, `17` | Status LEDs | Maps to `LightType.RED`, `GREEN`, `BLUE` (`BLUE` optional) |
+| `LIGHT_WHITE`, `LIGHT_INFRARED` | `18`, `19` | Fill Lights | Maps to `LightType.WHITE`, `INFRARED` (PWM `0..255`) |
+| `RELAY` | `20` | 3-Pin Door Relay (`NO / COM / NC`) | Door lock output; prefer `pulseRelayAsync()` |
+| `BELL` | `21` | Bell Output | Model/SKU dependent; query `isGpioSupport(pin)` |
+| `CASHBOX_0`, `CASHBOX_1` | `22`, `23` | Cashbox Output | Board-framework reserved (not present on standard FA8/FA10) |
+| `LIGHT_BOARD_BLUE` | `24` | Onboard Board Blue LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
+| `USB_1` .. `USB_3` | `25` .. `27` | USB Port Power Controls | Internal USB power switches |
+| `LIGHT_BOARD_RED` | `28` | Onboard Board Red LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
 | `LIGHT_CAMERA_EXTERNAL_INFRARED` | `29` | External Camera IR | Check `isGpioSupport(pin)` before driving |
-| `LIGHT_BOARD_YELLOW` | `30` | Onboard Top Yellow LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
-| `PCIE_NET_POWER` | `31` | PCIe / 4G Module Power | Check `isGpioSupport(pin)` before toggling |
-| `USB_4` .. `USB_10` | `32` .. `38` | Extended USB Port Power | `USB_4` (`32`) enabled on FA10 |
+| `LIGHT_BOARD_YELLOW` | `30` | Onboard Board Yellow LED | Logic-level GPIO (`writeGpio` `HIGH`/`LOW`) |
+| `PCIE_NET_POWER` | `31` | PCIe / 4G Module Power | Board-framework reserved; check `isGpioSupport(pin)` |
+| `USB_4` .. `USB_10` | `32` .. `38` | Extended USB Port Power | Check `isGpioSupport(pin)` before driving |
 
 > [!TIP]
-> Always check `device.isGpioSupport(pin)` / `device.isLightSupported(light)` at startup rather than hardcoding hardware assumptions across product batches.
+> Always check `device.isGpioSupport(pin)` / `device.isLightSupported(light)` at startup rather than assuming every platform constant is physically wired on a given SKU.
 
 ---
 
-## 2. Fill Lights & Indicator LEDs (`LightType`)
-
-Terminals separate PWM-controlled camera fill lights from logic-level onboard indicators:
+## 3. Fill Lights & Indicator LEDs (`LightType`)
 
 - **White (`LightType.WHITE`, pin `18`) & Infrared (`LightType.INFRARED`, pin `19`)**:
   - Controlled via `device.setLightBrightness(LightType, 0..255)` / `device.getLightBrightness(LightType)`.
-  - On **FA10**, both `WHITE` and `INFRARED` support full `0..255` PWM dimming and exact readback.
-  - On **FA8** (verified on legacy batches; re-verify after unified firmware migration), `WHITE` (`18`) `0..255` dimming is physically present while `RED` (`15`), `GREEN` (`16`), `BLUE` (`17`), and visible IR behavior can differ by optical module SKU.
+  - Verify `device.isLightSupported(LightType.INFRARED)` at runtime on units with custom optical SKUs.
 - **Red (`LightType.RED`, pin `15`) & Green (`LightType.GREEN`, pin `16`)**:
   - Backed by on/off GPIO channels: writing `0` sets off (`getLightBrightness` returns `0`), writing `1..255` sets on (`getLightBrightness` returns `255`).
 - **Onboard Top LEDs (`LIGHT_BOARD_BLUE=24`, `LIGHT_BOARD_RED=28`, `LIGHT_BOARD_YELLOW=30`)**:
@@ -47,106 +70,111 @@ Terminals separate PWM-controlled camera fill lights from logic-level onboard in
 
 ---
 
-## 3. Dual Camera (RGB + IR) Integration
+## 4. Dual Camera (RGB + IR) Integration
 
 Standard Android `android.hardware.camera2` APIs drive both image sensors concurrently:
 
-- **FA10 Verified Configuration**:
-  - `Camera 0` (RGB visible-light sensor) and `Camera 1` (Near-IR liveness sensor) both open simultaneously at up to **`1920x1080` (`30 fps`)** (portrait terminal display outputs `1080x1920` after sensor rotation).
-  - Lower preset steps (`1280x960`, `1280x720`, `640x480`) are also supported for reduced NPU/CPU bandwidth.
-- **Rotation & Mirror Properties**:
-  - Query `device.getCameraAiRotation()` and `device.isCameraMirrorEnabled()` directly from `SuntekFaceDevice` (backed by `persist.suntek.settings.camera_ai_rotation` — e.g. `270` degrees on tested FA10 — and `persist.suntek.settings.camera_mirror`, with zero reflection needed in app code).
-  - When rendering to `TextureView`, apply center-pivot `Matrix` scaling + `postRotate(...)` + horizontal/vertical `postScale(...)` matching your display orientation (`DualCameraPanel.java` in `sample-android/` contains a complete reference implementation).
-- **Lifecycle Caution**:
-  - Close `CameraCaptureSession` and `CameraDevice` asynchronously in a background `HandlerThread`, wait for completion callbacks, and release preview `Surface` objects cleanly before switching resolutions or destroying the UI.
+- **Concurrent Sensors**: `Camera 0` (RGB visible-light sensor) and `Camera 1` (Near-IR liveness sensor) stream concurrently up to **`1920x1080` (`30 fps`)** (portrait displays render `1080x1920` after sensor rotation), with lower presets (`1280x960`, `1280x720`, `640x480`) available to reduce CPU/NPU load.
+- **Rotation & Mirror Calibration**: Query `device.getCameraAiRotation()` and `device.isCameraMirrorEnabled()` directly from `SuntekFaceDevice` (backed by system orientation/mirror hints, zero hidden-API reflection needed). Apply matching center-pivot `Matrix` rotation and mirror scaling on `TextureView` (`DualCameraPanel.java` shows the full transform).
+- **Lifecycle Caution**: Close `CameraCaptureSession` and `CameraDevice` sequentially on a background `HandlerThread` and wait for `onClosed()` before reopening or changing resolutions.
 
 ---
 
-## 4. Audio & Voice Intercom (`AudioManager` / `AudioTrack` / `AudioRecord`)
+## 5. Audio & Voice Intercom (`AudioManager` / `AudioTrack` / `AudioRecord`)
 
 Audio uses standard Android SDK APIs (`MODIFY_AUDIO_SETTINGS`, `RECORD_AUDIO`):
 
-- **Speaker & Voice Routing**:
-  - Switching `AudioManager.setMode(MODE_IN_COMMUNICATION)` or calling `setCommunicationDevice()` on Android 12+ (`API 31+`) can stall Binder/AudioFlinger briefly; always run routing changes on a background worker thread (`AudioRouteWorker` in `AudioPanel.java`) and restore the captured baseline route on exit.
-  - Tested FA10 units have a single built-in speaker (no earpiece handset); if no Bluetooth/wired headset is attached, `isSpeakerphoneOn()` remains active.
-- **Reliable `AudioTrack` Playback**:
-  - Use **`AudioTrack.MODE_STREAM`** with chunked blocking `write()` and wait for `getPlaybackHeadPosition() >= totalFrames` before calling `stop()`/`release()` to avoid premature tail cutoff or uninitialized track failures seen with `MODE_STATIC`.
-- **AEC / NS Probing**:
-  - Probe `AcousticEchoCanceler.isAvailable()` and `NoiseSuppressor.isAvailable()` at runtime rather than assuming hardware DSP pre-processing is enabled; attach them conditionally to your `AudioRecord.getAudioSessionId()` when available or apply software AEC/NS in VoIP engines.
+- **Speaker & Voice Routing**: Switching `AudioManager.setMode(MODE_IN_COMMUNICATION)` or calling `setCommunicationDevice()` on Android 12+ (`API 31+`) can briefly block AudioFlinger. Execute routing updates on a background worker thread and restore the initial route on teardown. Terminals use a built-in speaker (no handset earpiece), so keep speakerphone active unless a wired/Bluetooth headset is connected.
+- **Reliable `AudioTrack` Playback**: Use **`AudioTrack.MODE_STREAM`** with chunked blocking `write()` and wait for `getPlaybackHeadPosition() >= totalFrames` before calling `stop()`/`release()`.
+- **AEC / NS Probing**: Probe `AcousticEchoCanceler.isAvailable()` and `NoiseSuppressor.isAvailable()` against `AudioRecord.getAudioSessionId()` at runtime rather than assuming hardware DSP pre-processing is always active.
 
 ---
 
-## 5. Serial / RS485, Wiegand & Bluetooth
+## 6. Serial (RS232), Wiegand & Bluetooth
 
-- **UART / RS485**:
-  - Tested FA10 units expose `/dev/ttyS0`, `/dev/ttyS1`, `/dev/ttyS3`, `/dev/ttyS6`, `/dev/ttyS7` (symlinked to `/dev/ttyXS*`, mode `0777` `crwxrwxrwx`).
-  - Standard Java `FileInputStream` on a blocking tty fd can stall indefinitely when no bytes arrive; configure baud rate / 8N1 / raw mode via `termios` JNI or open with `Os.open(path, OsConstants.O_RDWR | OsConstants.O_NONBLOCK, 0)` in diagnostics.
-- **Wiegand Input / Output**:
-  - Supports `WiegandFormat.WIEGAND_26` and `WiegandFormat.WIEGAND_34`. On `20261204` firmware, dual-channel Wiegand I/O stays ready concurrently (`setWiegandMode` returns `true` and `readWiegandMode` returns `UNKNOWN(-1)` without requiring mode switching).
-  - Prefer `device.startWiegandReader(callback)` / `device.stopWiegandReader()` over raw loops.
-- **Bluetooth Permission Guard**:
-  - On Android 12+ (`API 31+`), guard Bluetooth status queries behind `BLUETOOTH_CONNECT` runtime permission before calling `BluetoothAdapter.getState()`.
+### Standard External RS232 (`/dev/ttyS6`)
+
+- **Standard Hardware**: External pigtail **`RS232` (`TX` / `RX` / `GND`)** maps to **`/dev/ttyS6`** (symlinked to `/dev/ttyXS6`, permissions `0777` `crwxrwxrwx`). Standard FA8 / FA10 shipments do **not** include RS485 (RS485 is a custom hardware option only).
+- **SDK Scope**: RS232 serial communication is **not** wrapped in `suntek-face-sdk-v2.1.0.jar`; applications open `/dev/ttyS6` directly via standard Linux UART / `termios` JNI (configuring baud rate such as `9600` or `115200`, `8N1`, raw mode, `-echo`, `-crtscts`).
+- **Avoid Blocking UI Reads**: Standard Java `FileInputStream` on a blocking tty fd stalls indefinitely when no bytes arrive; configure `VMIN`/`VTIME` in `termios` or open with `Os.open("/dev/ttyS6", OsConstants.O_RDWR | OsConstants.O_NONBLOCK, 0)` on a dedicated I/O thread.
+- **Other UART Nodes**: `/dev/ttyS0`, `/dev/ttyS1`, `/dev/ttyS3`, `/dev/ttyS7` are internal/board-level serial ports; `/dev/ttyXS4` is reserved for Bluetooth.
+
+### Wiegand Input / Output (`Pin 4 = WGD1`, `Pin 5 = WGD0`)
+
+- Supports `WiegandFormat.WIEGAND_26` and `WiegandFormat.WIEGAND_34`. On unified Android 14 firmware, dual-channel Wiegand I/O operates concurrently (`setWiegandMode` returns `true` and `readWiegandMode` returns `UNKNOWN(-1)` without manual direction toggling).
+- Use `device.startWiegandReader(callback)` / `device.stopWiegandReader()` instead of manual polling loops, and `device.writeWiegand(format, cardNo)` to transmit card IDs out via `WGD0/WGD1`.
+
+### Bluetooth Permission Guard
+
+- On Android 12+ (`API 31+`), check `BLUETOOTH_CONNECT` runtime permission before calling `BluetoothAdapter.getState()`.
 
 ---
 
-## 6. Integrated USB/UART NFC Reader & Barcode / QR Scanner Reference
+## 7. Integrated USB NFC Reader and 2D Barcode Scanner
 
-Standard Android `android.hardware.nfc` (`NfcAdapter`) is not built into tested FA10 hardware. Instead, card readers and 2D barcode/QR scanners connect over **USB** or **UART** (`RS485`), leaving `sdk/suntek-face-sdk-v2.1.0.jar` 100% pure with zero third-party peripheral blobs. `sample-android/` demonstrates full peripheral integration in `NfcScanPanel.java`, `NfcReaderEngine.java`, and `BarcodeScannerAnalyzer.java`.
+Standard Android `android.hardware.nfc` (`NfcAdapter`) is **not** built into FA8 / FA10 hardware. Instead, contactless card readers and 2D barcode/QR scanners connect internally over **USB**, keeping `sdk/suntek-face-sdk-v2.1.0.jar` pure with zero third-party peripheral blobs. `sample-android/` demonstrates complete integration in `NfcScanPanel.java`, `NfcReaderEngine.java`, and `BarcodeScannerAnalyzer.java`.
 
-### Verified FA10 Peripheral Hardware
+### NFC Reader Integration (`0483:4C43`, `lc.jar` + `libcomPro.so`)
 
-| Peripheral | Connection | Verified USB VID:PID / Interface | Notes |
-| :--- | :--- | :--- | :--- |
-| **Contactless NFC Card Reader** | Internal USB (optional UART `/dev/ttyS*`) | `0483:4C43` (Firmware `M13-PRO-COMU-00-00 V1.9.74.c`) | Driven in `sample-android/` via optional `app/libs/lc.jar` + `libcomPro.so` (`arm64-v8a` / `armeabi-v7a`) |
-| **2D Barcode / QR Scanner** | Internal USB HID Keyboard Wedge (or UART) | `060E:16C7` (`InputDevice` / `/dev/ttyS*`) | Supports AIM symbology IDs (when scanner prefix is enabled), UTF-8 payloads, `ENTER`/`TAB` terminators |
+- Connect via `comproCall.lc_init_ex(2 /* USB */, null, 0)` on a dedicated background worker thread (returns `handle != -1`), poll ISO 14443-A cards via `comproCall.lc_card(...)`, and close with `comproCall.lc_exit(handle)` on exit.
+- Keep `<uses-feature android:name="android.hardware.usb.host" android:required="false" />` in `AndroidManifest.xml`, and add `-keep class lc.** { *; }` to `proguard-rules.pro` when building with R8.
 
-> [!NOTE]
-> Declare `<uses-feature android:name="android.hardware.usb.host" android:required="false" />` in `AndroidManifest.xml` when enumerating `UsbManager` devices, and retain `-keep class lc.** { *; }` in ProGuard rules if you include `lc.jar` + `libcomPro.so` in your own release build.
+### Controlling NFC Beeper On / Off
 
-### NFC Protocol & Latency Tuning (`NfcReaderEngine.java`)
+In host Read/Write mode (`lc_setReaderMode(handle, (byte) 1)` — recommended for Android apps), `lc_card()` is **silent by default**. The buzzer is explicitly triggered by your application via `lc.comproCall.lc_beep(int handle, int durationMs)` (`0` = success):
 
-Each native USB control transfer on `libcomPro.so` incurs ~45–50 ms hardware round-trip overhead. To achieve low-latency polling and eliminate multi-second stalls on live terminals, `NfcReaderEngine` applies four key engineering patterns:
+1. **Direct Driver Control (`lc.comproCall`)**:
+   ```java
+   int handle = comproCall.lc_init_ex(2 /* TRANSPORT_USB */, null, 0);
+   // Ensure Read/Write mode (mode = 1) so the application controls buzzer behavior
+   comproCall.lc_setReaderMode(handle, (byte) 1);
 
-| Tuning Practice | Implementation in `NfcReaderEngine.java` | Why It Matters |
-| :--- | :--- | :--- |
-| **ISO 14443-A Fast Path by Default** | Enable ISO 14443-A only at `200 ms` poll interval; skip `lc_rfReset()` on single-protocol polls | Avoids extra RF reset and ISO 14443-B / 15693 / FeliCa idle timeouts on every cycle |
-| **Persistent Handle + Direct `lc_card()`** | Keep `lc_init_ex()` handle open across polls; call `lc_card()` directly and return `null` immediately on miss | Avoids slow fallback polling when no card is on the antenna or a card leaves at the RF edge |
-| **UID Deduplication Before EEPROM Read** | Check `isDuplicatePresent(uidHex, skipDup, cooldownMs)` right after UID detection | Prevents re-reading user pages/sectors while the same card stays presented during cooldown |
-| **Block Read + Strict `0xFE` TLV NDEF Parsing** | Try 16-byte `lc_read(handle, 3, blk0)` first; fall back to bounded `lc_read_NTag()` pages + `estimateEndPageFromPrefix()` + `hasTerminatorAfterTlv()` | Cuts Type-2 (NTAG213/215/216) round-trips, caps non-NDEF reads to 4 pages, and avoids fixed-buffer trailing-character corruption |
-| **DESFire AID Gating** | Only call `lc_getAIDs_desfire()` when `lc_getver_desfire()` returns `>= 7` version bytes | Skips wasted USB transfers on phone HCE / Type-4 tags returning a single `0x00` byte |
+   boolean beepEnabled = true; // Set false for silent card reads
+   // After lc_card(...) detects a card successfully:
+   if (beepEnabled) {
+       comproCall.lc_beep(handle, 50); // 50 ms audible beep (0 = OK)
+   }
+   // Standalone beep test: comproCall.lc_beep(handle, 80);
+   ```
+   - **Enable beep on card read**: call `comproCall.lc_beep(handle, 50)` right after card detection succeeds.
+   - **Disable beep (silent mode)**: simply skip `lc_beep(...)` when `beepEnabled == false`. No persistent hardware buzzer register write is required.
+   - **If the module was previously set to standalone Read-Only mode (`2`, `3`, or `4`)**: call `comproCall.lc_setReaderMode(handle, (byte) 1)` to return buzzer and polling control to the host app.
 
-#### Example: Trigger Door Unlock from NFC Detection
+2. **Using the Sample Engine (`NfcReaderEngine.java`)**:
+   ```java
+   NfcReaderEngine.NfcConfig config = new NfcReaderEngine.NfcConfig();
+   config.beepOnRead = true;  // true = 50 ms beep on card read; false = silent
+   nfcEngine.startPolling(config);
+   ```
+
+#### Example: Unlock Relay on Authorized NFC Card
 
 ```java
-// Initialize once (native library loads on NfcReaderEngine's worker thread)
 NfcReaderEngine nfcEngine = new NfcReaderEngine(new NfcReaderEngine.Listener() {
-    @Override public void onStatusChanged(boolean online, String message) { /* Update UI badge */ }
+    @Override public void onReaderStatus(boolean connected, String message) { /* Update status badge */ }
 
     @Override public void onCardDetected(NfcReaderEngine.CardReadResult result) {
-        // Dispatched on worker thread; verify whitelist UID then unlock safely via SDK
+        // Worker thread: verify card UID, then unlock door safely via SuntekFaceDevice
         if (SuntekFaceDevice.isAvailable() && isAuthorizedUid(result.uidHex)) {
             SuntekFaceDevice.getInstance().pulseRelayAsync(1500L, null);
         }
     }
 
     @Override public void onCardRemoved(String lastUidHex) { /* Clear card indicator */ }
-    @Override public void onLog(String message) { /* Append diagnostic log */ }
+    @Override public void onLog(String message) { /* Log diagnostic details */ }
 });
 ```
 
-### Barcode / QR Scanner Integration (`BarcodeScannerAnalyzer.java`)
+### 2D Barcode / QR Scanner Integration (`060E:16C7`)
 
-- **USB HID Keyboard Wedge**: Intercept `KeyEvent` (`ACTION_DOWN` and `ACTION_MULTIPLE`) inside `Activity.dispatchKeyEvent()`, measure inter-character frame latency from the first keystroke (`SystemClock.elapsedRealtimeNanos()`), and flush on `ENTER` / `NUMPAD_ENTER` (and optionally `TAB`) or idle timeout (`120 ms` / `200 ms`).
-- **UART Scanner Mode**: Open `/dev/ttyS*` non-blocking via `Os.open(..., O_RDWR | O_NONBLOCK)` and flush frames cleanly after an idle gap (`120 ms`).
-- **Payload & Performance Metrics**: `BarcodeScannerAnalyzer.analyze()` extracts optional AIM Symbology identifiers (`]Q1` QR Code, `]C1` GS1-128, `]E0` EAN-13, `]d2` DataMatrix, `]e0` PDF417), validates GS1 Mod-10 check digits (EAN-13 / UPC-A / EAN-8 / SSCC-18), estimates QR module version (`v1`–`v40`), classifies URLs / WeChat / Alipay payment codes / JSON / Wi-Fi URIs, and tracks `transferMs`, rolling `avgMs` / `minMs` / `maxMs`, and character rate (`chars/s`).
+- **USB HID Keyboard Wedge**: The scanner enumerates as an Android `InputDevice` (`060E:16C7`) and emits characters ending with `KEYCODE_ENTER` (or `KEYCODE_TAB`). Intercept `KeyEvent` (`ACTION_DOWN` and `ACTION_MULTIPLE`) inside `Activity.dispatchKeyEvent()`, assemble frames until the terminator or idle timeout (`120–200 ms`), and parse payloads with `BarcodeScannerAnalyzer.analyze()` (supports AIM symbology IDs, GS1 Mod-10 check-digit verification, QR/URL/JSON/Wi-Fi detection, and transfer latency metrics).
 
 ---
 
-## 7. Optional System Telemetry (Linux Sysfs)
+## 8. Optional System Telemetry (Linux Sysfs)
 
-`SystemMonitorBar.java` in `sample-android/` demonstrates optional read-only sysfs telemetry (guarded gracefully if any node is absent on a specific kernel/board), reusing a fixed `byte[512]` read buffer and cached `ActivityManager.MemoryInfo` while skipping secondary core/NPU frequency nodes when collapsed:
+`SystemMonitorBar.java` in `sample-android/` demonstrates optional read-only Linux telemetry (gracefully skipped if any node is unavailable):
 
 - **CPU Usage**: `/proc/stat`
 - **RAM Usage**: `ActivityManager.MemoryInfo`
-- **NPU Load & Frequency (RK3576)**: `/sys/kernel/debug/rknpu/load`, `/sys/class/devfreq/*npu*/cur_freq`
-- **Thermal Zones**: `/sys/class/thermal/thermal_zone*/type` and `temp` (milli-degrees Celsius, e.g., `soc-thermal`, `bigcore0-thermal`, `npu-thermal`, `gpu-thermal`)
+- **Thermal Zones**: `/sys/class/thermal/thermal_zone*/type` and `temp` (milli-degrees Celsius)

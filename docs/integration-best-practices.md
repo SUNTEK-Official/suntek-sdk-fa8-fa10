@@ -14,7 +14,7 @@ if (!SuntekFaceDevice.isAvailable()) {
     return;
 }
 SuntekFaceDevice device = SuntekFaceDevice.getInstance();
-boolean compatible = device.isFirmwareCompatible(); // Checks apiVersion >= 1.0 and FA8 / FA10 model
+boolean compatible = device.isFirmwareCompatible(); // Verifies apiVersion >= 1.0 against the suntek service
 ```
 
 The SDK lazy-loads internal Binder adapter classes only after probing the `suntek` system service, ensuring non-SUNTEK devices receive `false` from `isAvailable()` or a checked `RemoteException` rather than `NoClassDefFoundError`.
@@ -28,7 +28,7 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 1. **Multi-Activity / Multi-Screen Apps**:
    In `onDestroy()` / `onStop()` of an individual screen, unregister **only the listener instances created by that screen**:
    ```java
-   device.unregisterGpioListener(GpioPin.GPIO_1, thisScreenGpioListener);
+   device.unregisterGpioListener(GpioPin.GPIO_4, thisScreenGpioListener);
    device.unregisterKeyEventListener(thisScreenKeyListener);
    device.stopWiegandReader(); // Only if this screen owns the Wiegand reader
    ```
@@ -47,6 +47,8 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
   Throws `IllegalStateException` if called on the Android main thread (`Looper.getMainLooper()`) to prevent ANRs. Call only from a worker thread.
 - **Emergency Close Preemption**:
   Calling `device.writeGpio(GpioPin.RELAY, GpioState.LOW)` immediately preempts any in-flight `pulseRelay` / `pulseRelayAsync` sleep, cancels any queued `pulseRelayAsync` pulses awaiting execution, and leaves the relay `LOW`.
+- **External GPIO Direction (`GPIO_4` / `GPIO_5`)**:
+  On FA8 / FA10 terminals, external pigtail pins `GPIO_4` (`3`) and `GPIO_5` (`4`) default to `GpioMode.OUTPUT (HIGH)` at boot. Always call `device.setGpioMode(GpioPin.GPIO_4, GpioMode.INPUT)` before reading dry-contact inputs (door sensors, exit buttons) or registering a `Callbacks.GpioListener`.
 - **Warning on `GpioPin.RELAY` Direction**:
   Do not set `GpioPin.RELAY (20)` to `GpioMode.INPUT` in production; while the SDK restores `OUTPUT` inside `pulseRelay`, raw `writeGpio` calls follow current pin direction.
 
@@ -58,8 +60,8 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 | :--- | :--- | :--- |
 | `pulseRelayAsync(...)` | **Yes** | Runs on internal worker; callbacks fire on `face-relay` thread |
 | `pulseRelay(...)`, `readWiegandBlocking()` | **No** | Throws `IllegalStateException` on main thread |
-| SeekBar / Slider `setLightBrightness(...)` | Coalesce / throttle first | Rapid drag events should be coalesced on a background worker (`ConflatingTask` / single-thread executor) rather than issuing dozens of synchronous Binder IPC calls per second |
-| Standard getters/setters (`getSerialNo`, `setLcdBrightness`, etc.) | Fast IPC, prefer worker thread during batch init | See `MainActivity.refreshBanner()` and `AudioPanel` in `sample-android/` |
+| SeekBar / Slider `setLightBrightness(...)` | Coalesce / throttle first | Rapid drag events should be coalesced on a background worker rather than issuing dozens of synchronous Binder IPC calls per second |
+| Standard getters/setters (`getSerialNo`, `setLcdBrightness`, etc.) | Fast IPC, prefer worker thread during batch init | Keep batch hardware startup queries off the UI thread |
 
 ---
 
@@ -71,7 +73,7 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 - Multiplexed native AIDL callback adapters (`Callbacks$Native*`) are preserved even when invoked via reflection.
 - Generic signatures (`List<String>`, `Map<String, String>`) are kept via `-keepattributes Signature,InnerClasses,EnclosingMethod`.
 - Missing compile-time platform classes (`android.os.ServiceManager`, `com.suntek.ISuntekManager*`, etc.) carry `-dontwarn` directives automatically.
-- **Optional Sample NFC JNI Driver**: Apps adopting the sample's `lc.jar` + `libcomPro.so` contactless reader integration must also preserve JNI entry points (`-keep class lc.** { *; }`, as shown in `sample-android/app/proguard-rules.pro`) and keep native `.so` files uncompressed (`useLegacyPackaging = false`).
+- **Optional Sample NFC Driver**: Apps adopting the sample's `lc.jar` + `libcomPro.so` contactless reader integration must also preserve JNI entry points (`-keep class lc.** { *; }`, as shown in `sample-android/app/proguard-rules.pro`) and keep native `.so` files uncompressed (`useLegacyPackaging = false`).
 
 ---
 
@@ -85,7 +87,7 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
    - `weekdays` accepts digits `1..7` (Monday..Sunday), automatically sorted and deduplicated by the SDK before calling firmware; only required when `type == AlarmCycleType.WEEKLY`.
 3. **LCD Backlight & Auto-Fed Watchdog**:
    - `setLcdBrightness()` invokes the system service and falls back to writable `/sys/class/backlight/backlight*/brightness` nodes so panel dimming works cleanly even when firmware platform hooks are empty; `getLcdBrightness()` reads back the active node value (`0..255`).
-   - Tested FA10 `20261204` firmware enables hardware watchdog auto-feeding by default (`ro.suntek.watchdog.auto_feed=true`, default timeout `-1`); confirm this property before manually managing `enableWatchdog(true)` in production.
+   - Unified Android 14 firmware enables hardware watchdog auto-feeding by default (`ro.suntek.watchdog.auto_feed=true`, default timeout `-1`); confirm this property before manually managing `enableWatchdog(true)` in production.
 4. **Status Bar & NavBar Modes**:
    - Use `NavBarMode.HIDE_ALWAYS (2)` / `NavBarMode.HIDE_ALWAYS_FOREVER (5)` when swipe-from-bottom gesture recovery must be blocked in kiosk apps.
    - Some firmware builds require a `reboot()` for `StatusBarMode` changes to fully propagate to SystemUI; verify on your target device configuration.
@@ -94,12 +96,11 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 
 ---
 
-## 7. Reference Sample Architecture & UI Performance Patterns
+## 7. Recommended Sample Patterns (`sample-android/`)
 
-`sample-android/` follows lightweight production patterns so customer teams can copy individual panels directly into kiosk apps without introducing UI jank:
+`sample-android/` follows production-safe UI and threading patterns you can reuse directly in commercial kiosk apps:
 
-1. **Lazy Tab Inflation (`MainActivity.ensurePanelCreated`)**: Only the active tab is inflated on `onCreate()`, keeping cold startup around ~400 ms while secondary hardware tabs build on first selection.
-2. **Zero UI-Thread IPC or Native `.so` Loading**: Hardware panels inherit from `SdkPanelBase` (shared daemon `SHARED_IO` pool + pinned `TextView` console). Async background probes initialize NFC native libraries (`NfcReaderEngine.probeDriverAsync()`), camera rotation/fill-light hints (`DualCameraPanel`), `AudioManager` routes & stream volume sliders (`AudioPanel`), and LCD brightness readback (`SystemPanel`).
-3. **Coalesced PWM Slider Dispatch**: Fill-light `SeekBar` widgets use `UiKit.makeCoalescedLightBar()` backed by an `AtomicInteger` slot so rapid slider drags collapse into the latest target value rather than queuing redundant Binder calls.
-4. **Unified Streaming Audio Helper**: `AudioPanel.playPcm16()` consolidates `AudioTrack.MODE_STREAM` allocation, chunked writes, and `getPlaybackHeadPosition()` drain checks across tone generation and mic playback.
-5. **Low-GC Telemetry Polling**: `SystemMonitorBar` reuses a `byte[512]` sysfs read buffer and cached `ActivityManager.MemoryInfo`, skipping secondary thermal/frequency reads when collapsed.
+1. **Off-UI-Thread Initialization**: Run Binder IPC, serial I/O, audio routing, and native NFC driver loading (`NfcReaderEngine`) on background executors rather than blocking `Activity.onCreate()`.
+2. **Coalesced Slider Updates**: Collapse rapid `SeekBar` drag events before calling `setLightBrightness()` so fill-light adjustment stays smooth without flooding Binder.
+3. **Streaming Audio Playback**: Allocate `AudioTrack` in `MODE_STREAM` and wait for `getPlaybackHeadPosition()` to drain before calling `stop()` / `release()`.
+4. **Lazy Module Setup**: Initialize secondary hardware panels only when opened so cold app startup stays fast.

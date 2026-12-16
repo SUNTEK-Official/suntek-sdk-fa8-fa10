@@ -25,18 +25,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Module 7: Serial/RS485 non-blocking UART probe and USB HID + SDK {@link Callbacks.KeyEventListener} panel.
+ * Module 7: Serial/RS232 non-blocking UART probe and USB HID + SDK {@link Callbacks.KeyEventListener} panel.
  *
  * <p>Customer SDK integration guide:
  * <ul>
- *   <li>UART ports ({@code /dev/ttyS0,1,3,6,7}) are accessed directly with standard Linux {@code O_NONBLOCK}
+ *   <li>UART ports ({@code /dev/ttyS6} external RS232, plus internal {@code /dev/ttyS0,1,3,7}) are accessed directly with standard Linux {@code O_NONBLOCK}
  *       or JNI {@code termios}; no proprietary SDK wrapper is required.</li>
  *   <li>SDK {@link SuntekFaceDevice#registerKeyEventListener} uses a process-wide multiplex proxy; always
  *       pair with {@link SuntekFaceDevice#unregisterKeyEventListener} in {@code onDestroy()}.</li>
  * </ul>
  */
 final class SerialUsbPanel extends SdkPanelBase {
-    private static final String[] TTY_NODES = {"/dev/ttyS0", "/dev/ttyS1", "/dev/ttyS3", "/dev/ttyS6", "/dev/ttyS7"};
+    private static final String[] TTY_NODES = {"/dev/ttyS6", "/dev/ttyS0", "/dev/ttyS1", "/dev/ttyS3", "/dev/ttyS7"};
 
     private final Spinner ttySpinner;
     private final EditText ttyTxEdit;
@@ -51,9 +51,9 @@ final class SerialUsbPanel extends SdkPanelBase {
 
         LinearLayout ttyCard = UiKit.makeCard(activity);
         ttyCard.addView(UiKit.makeSectionHeader(activity,
-                DemoI18n.t("串口 / RS485 非阻塞连通探测与收发", "UART / RS485 Non-Blocking Probe & I/O"),
-                DemoI18n.t("使用 Os.open(O_RDWR | O_NONBLOCK) 验证 /dev/ttyS* 权限并试发数据；正式通讯请配合 JNI termios。",
-                        "Probes /dev/ttyS* permissions and TX/RX via Os.open(O_RDWR | O_NONBLOCK); production apps add JNI termios.")));
+                DemoI18n.t("串口 / RS232 非阻塞连通探测与收发", "UART / RS232 Non-Blocking Probe & I/O"),
+                DemoI18n.t("标配外部 RS232 对应 /dev/ttyS6；使用 Os.open(O_RDWR | O_NONBLOCK) 探测权限并试发数据，正式通讯请配合 JNI termios。",
+                        "Standard external RS232 maps to /dev/ttyS6; probes /dev/ttyS* via Os.open(O_RDWR | O_NONBLOCK). Production apps add JNI termios.")));
 
         ttySpinner = UiKit.makeStyledSpinner(activity, TTY_NODES);
         ttyCard.addView(ttySpinner);

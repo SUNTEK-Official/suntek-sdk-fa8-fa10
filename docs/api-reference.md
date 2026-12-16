@@ -1,6 +1,9 @@
 # SUNTEK Face Terminal SDK (`v2.1.0`) API Reference
 
-Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1.0.jar`). All remote methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failures, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls.
+Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1.0.jar`). Most hardware methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failure, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls. Methods that run purely locally or asynchronously are explicitly marked **`[No RemoteException]`**.
+
+> [!NOTE]
+> **Platform-Reserved vs. Standard FA8 / FA10 Hardware**: Some methods (`get4GModuleNames`, `getGPSModuleNames`, `isAuxScreenSupported`, `getTxWxKey`, `getFaceCode`, and extra `GpioPin` / `HardwareFeature` indices) are shared board-framework APIs that depend on optional hardware SKUs. Always verify capability with `isGpioSupport(pin)` / `isFeatureSupported(feature)` before relying on optional hardware. See [Hardware & Peripherals Guide](./hardware-and-peripherals.md) for the exact FA8 / FA10 external pigtail pinout.
 
 ---
 
@@ -26,15 +29,15 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 
 | Method | Return / Throws | Description |
 | :--- | :--- | :--- |
-| `getInstance()` | `static SuntekFaceDevice` | Returns the process-wide singleton |
-| `isAvailable()` | `static boolean` | Returns `true` when the `suntek` Binder service is registered and alive; safe on non-SUNTEK devices |
-| `getSdkVersion()` | `static String` | Returns `SdkBuildInfo.SDK_VERSION` (`"2.1.0"`) |
-| `getTargetFirmware()` | `static String` | Returns `SdkBuildInfo.TARGET_FIRMWARE` |
-| `getBoundServiceName()` | `static String` | Returns `"suntek"` if bound, otherwise `null` |
-| `getBoundInterfaceName()` | `static String` | Returns `"com.suntek.ISuntekManager"` if bound, otherwise `null` |
+| `getInstance()` | `static SuntekFaceDevice` **`[No RemoteException]`** | Returns the process-wide singleton |
+| `isAvailable()` | `static boolean` **`[No RemoteException]`** | Returns `true` when the `suntek` Binder service is registered and alive; safe on non-SUNTEK devices |
+| `getSdkVersion()` | `static String` **`[No RemoteException]`** | Returns `SdkBuildInfo.SDK_VERSION` (`"2.1.0"`) |
+| `getTargetFirmware()` | `static String` **`[No RemoteException]`** | Returns `SdkBuildInfo.TARGET_FIRMWARE` |
+| `getBoundServiceName()` | `static String` **`[No RemoteException]`** | Returns `"suntek"` if bound, otherwise `null` |
+| `getBoundInterfaceName()` | `static String` **`[No RemoteException]`** | Returns `"com.suntek.ISuntekManager"` if bound, otherwise `null` |
 | `isFirmwareCompatible()` | `boolean throws RemoteException` | Verifies `getApiVersion() >= 1.0f` against the `suntek` system service contract |
 | `getApiVersion()` | `float throws RemoteException` | Queries firmware service API version (e.g. `1.2f`) |
-| `release()` | `void` | Non-blocking local teardown of Wiegand reader & all process-wide local listener handles (UI-thread safe; for per-screen cleanup in multi-Activity apps, call `unregisterGpioListener` / `unregisterKeyEventListener` / `stopWiegandReader` instead) |
+| `release()` | `void` **`[No RemoteException]`** | Non-blocking local teardown of Wiegand reader & all process-wide local listener handles (UI-thread safe; for per-screen cleanup in multi-Activity apps, call `unregisterGpioListener` / `unregisterKeyEventListener` / `stopWiegandReader` instead) |
 
 ---
 
@@ -42,19 +45,19 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 
 | Method | Signature | Notes |
 | :--- | :--- | :--- |
-| Get / Set Serial Number | `String getSerialNo()`<br>`void setSerialNo(String serialNo)` | `serialNo` must be non-blank |
-| Get / Set Ethernet MAC | `String getEthernetMAC()`<br>`void setEthernetMAC(String mac)` | `mac` must be non-blank |
-| Get / Set 4G IMEI | `String getIMEI()`<br>`void setIMEI(String imei)` | `imei` must be non-blank |
-| Get / Set Product Model | `String getProductModel()`<br>`void setProductModel(String model)` | `model` must be non-blank |
-| Hardware Info | `String getBoardModel()`<br>`String getLcdParams()` | Board identifier & display timing dump |
-| Keys / Identifiers | `String getTxWxKey()`<br>`String getFaceCode()` | Device provisioning/feature keys |
-| Language Locale | `void updateLanguage(String language, String country)` | e.g., `updateLanguage("en", "US")` |
-| Root Access & Logger | `boolean isRoot()`<br>`boolean enableRoot(boolean enable)`<br>`void enableLogger(boolean enable)` | Firmware root & service debug logging toggle |
-| Camera Orientation Hints | `int getCameraAiRotation()`<br>`boolean isCameraMirrorEnabled()` | Reads `persist.suntek.settings.camera_ai_rotation` (`0`, `90`, `180`, `270`) and `camera_mirror` without hidden-API reflection |
-| Sleep Timeout | `int getSleepTimeout()`<br>`void setSleepTimeout(int timeoutMs)` | `timeoutMs` must be `-1` (never sleep) or `> 0` (ms) |
-| Hardware Support Probes | `boolean isAuxScreenSupported()`<br>`boolean isFeatureSupported(int feature)` | See [`HardwareFeature`](#hardwarefeature) (`RTC=1`, `WIEGAND=2`, `WATCHDOG=3`, `CASHBOX_0=22`) |
-| Storage Volumes | `List<StorageVolume> getStorageInfos()` | Returns internal memory, local storage, TF card, and USB mounts |
-| Installed 3rd-Party Apps | `Map<String, String> get3rdAppInfo()` | Package-to-version map; never `null` |
+| Get / Set Serial Number | `String getSerialNo() throws RemoteException`<br>`void setSerialNo(String serialNo) throws RemoteException` | `serialNo` must be non-blank |
+| Get / Set Ethernet MAC | `String getEthernetMAC() throws RemoteException`<br>`void setEthernetMAC(String mac) throws RemoteException` | `mac` must be non-blank |
+| Get / Set 4G IMEI | `String getIMEI() throws RemoteException`<br>`void setIMEI(String imei) throws RemoteException` | `imei` must be non-blank; applies only if a 4G/cellular SKU is installed |
+| Get / Set Product Model | `String getProductModel() throws RemoteException`<br>`void setProductModel(String model) throws RemoteException` | `model` must be non-blank |
+| Hardware Info | `String getBoardModel() throws RemoteException`<br>`String getLcdParams() throws RemoteException` | Board identifier & display timing dump |
+| Provisioning Keys *(Platform Reserved)* | `String getTxWxKey() throws RemoteException`<br>`String getFaceCode() throws RemoteException` | Optional board provisioning/feature keys |
+| Language Locale | `void updateLanguage(String language, String country) throws RemoteException` | e.g., `updateLanguage("en", "US")` |
+| Root Access & Logger | `boolean isRoot() throws RemoteException`<br>`boolean enableRoot(boolean enable) throws RemoteException`<br>`void enableLogger(boolean enable) throws RemoteException` | Firmware root & service debug logging toggle |
+| Camera Orientation Hints | `int getCameraAiRotation()` **`[No RemoteException]`**<br>`boolean isCameraMirrorEnabled()` **`[No RemoteException]`** | Reads system orientation (`0`, `90`, `180`, `270`) and mirror properties without hidden-API reflection |
+| Sleep Timeout | `int getSleepTimeout() throws RemoteException`<br>`void setSleepTimeout(int timeoutMs) throws RemoteException` | `timeoutMs` must be `-1` (never sleep) or `> 0` (ms) |
+| Hardware Support Probes | `boolean isAuxScreenSupported() throws RemoteException`<br>`boolean isFeatureSupported(int feature) throws RemoteException` | `isAuxScreenSupported()` returns `false` on single-screen FA8/FA10. See [`HardwareFeature`](#hardwarefeature) |
+| Storage Volumes | `List<StorageVolume> getStorageInfos() throws RemoteException` | Returns internal memory, local storage, TF card, and USB mounts |
+| Installed 3rd-Party Apps | `Map<String, String> get3rdAppInfo() throws RemoteException` | Package-to-version map; never `null` |
 
 ---
 
@@ -76,10 +79,10 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 
 | Method | Parameters / Rules |
 | :--- | :--- |
-| `setPowerOnOffAlarm(int[] timeOff, int[] timeOn)` | Both arrays must be 5 elements `[year, month, day, hour, minute]` (`year` in `[1970, 2038]`, `month` `[1, 12]`, `day` `[1, 31]`, `hour` `[0, 23]`, `minute` `[0, 59]`) |
-| `setPowerOnOffAlarmCycle(AlarmCycleType type, int[] weekdays, int[] timeOff, int[] timeOn)` | `type` non-null (`ONCE`, `DAILY`, `WEEKLY`); `weekdays` (`1..7`, automatically sorted & deduplicated by SDK) required non-empty only when `type == WEEKLY`; `timeOff`/`timeOn` accept 2 elements `[hour, minute]` or 5 elements `[Y, M, D, H, m]` |
-| `cancelPowerOnOffAlarm()` | Clears scheduled power-off / power-on configuration |
-| `AlarmConfig getPowerOnOffAlarmConfig()` | Reads current persisted schedule snapshot (`enabled`, `type`, `weekdays`, `timeOff`, `timeOn`) without requiring IPC write |
+| `setPowerOnOffAlarm(int[] timeOff, int[] timeOn) throws RemoteException` | Both arrays must be 5 elements `[year, month, day, hour, minute]` (`year` in `[1970, 2038]`, `month` `[1, 12]`, `day` `[1, 31]`, `hour` `[0, 23]`, `minute` `[0, 59]`) |
+| `setPowerOnOffAlarmCycle(AlarmCycleType type, int[] weekdays, int[] timeOff, int[] timeOn) throws RemoteException` | `type` non-null (`ONCE`, `DAILY`, `WEEKLY`); `weekdays` (`1..7`, automatically sorted & deduplicated by SDK) required non-empty only when `type == WEEKLY`; `timeOff`/`timeOn` accept 2 elements `[hour, minute]` or 5 elements `[Y, M, D, H, m]` |
+| `cancelPowerOnOffAlarm() throws RemoteException` | Clears scheduled power-off / power-on configuration |
+| `AlarmConfig getPowerOnOffAlarmConfig()` **`[No RemoteException]`** | Reads current persisted schedule snapshot (`enabled`, `type`, `weekdays`, `timeOff`, `timeOn`) directly |
 
 ### Hardware Watchdog
 
@@ -112,26 +115,28 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 
 | Method | Signature | Validation / Notes |
 | :--- | :--- | :--- |
-| Screenshot | `void screenshot()` | Triggers system screenshot capture |
-| Navigation Bar | `int getNavigationBarVisibilityValue()`<br>`NavBarMode getNavigationBarVisibility()`<br>`void setNavigationBarVisibility(NavBarMode mode)` | `NavBarMode`: `HIDE(0)`, `SHOW(1)`, `HIDE_ALWAYS(2)`, `HIDE_FOREVER(3)`, `SHOW_FOREVER(4)`, `HIDE_ALWAYS_FOREVER(5)` |
-| Status Bar | `int getExtendStatusBarVisibilityValue()`<br>`StatusBarMode getExtendStatusBarVisibility()`<br>`void setExtendStatusBarVisibility(StatusBarMode mode)` | `StatusBarMode`: `SHOW_NO_EXPAND(0)` .. `HIDE_FOREVER(5)` |
-| Screen Rotation | `int getScreenRotation(ScreenType screen)`<br>`RotationDegree getScreenRotationDegree(ScreenType screen)`<br>`void setScreenRotation(ScreenType screen, RotationDegree degree)`<br>`void setScreenRotation(ScreenType screen, int value)` | `ScreenType`: `MAIN(0)`, `AUX(1)`<br>`RotationDegree`: `DEGREE_0(0)`, `DEGREE_90(90)`, `DEGREE_180(180)`, `DEGREE_270(270)` (`value` must be `0`, `90`, `180`, or `270`) |
-| Touch Input Rotation | `int getInputRotation(ScreenType screen)`<br>`RotationDegree getInputRotationDegree(ScreenType screen)`<br>`void setInputRotation(ScreenType screen, RotationDegree degree)`<br>`void setInputRotation(ScreenType screen, int value)` | Must be `0`, `90`, `180`, or `270` (`RotationDegree`) |
-| LCD Density | `int getLcdDensity()`<br>`void setLcdDensity(int density)` | `density > 0` |
-| LCD Brightness | `void setLcdBrightness(int brightness)`<br>`int getLcdBrightness()` | `brightness` within `[0, 255]`; includes sysfs backlight fallback/readback (`-1` if node absent) |
+| Screenshot | `void screenshot() throws RemoteException` | Triggers system screenshot capture |
+| Navigation Bar | `int getNavigationBarVisibilityValue() throws RemoteException`<br>`NavBarMode getNavigationBarVisibility() throws RemoteException`<br>`void setNavigationBarVisibility(NavBarMode mode) throws RemoteException` | `NavBarMode`: `HIDE(0)`, `SHOW(1)`, `HIDE_ALWAYS(2)`, `HIDE_FOREVER(3)`, `SHOW_FOREVER(4)`, `HIDE_ALWAYS_FOREVER(5)` |
+| Status Bar | `int getExtendStatusBarVisibilityValue() throws RemoteException`<br>`StatusBarMode getExtendStatusBarVisibility() throws RemoteException`<br>`void setExtendStatusBarVisibility(StatusBarMode mode) throws RemoteException` | `StatusBarMode`: `SHOW_NO_EXPAND(0)` .. `HIDE_FOREVER(5)` |
+| Screen Rotation | `int getScreenRotation(ScreenType screen) throws RemoteException`<br>`RotationDegree getScreenRotationDegree(ScreenType screen) throws RemoteException`<br>`void setScreenRotation(ScreenType screen, RotationDegree degree) throws RemoteException`<br>`void setScreenRotation(ScreenType screen, int value) throws RemoteException` | `ScreenType`: `MAIN(0)`, `AUX(1)`<br>`RotationDegree`: `DEGREE_0(0)`, `DEGREE_90(90)`, `DEGREE_180(180)`, `DEGREE_270(270)` (`value` must be `0`, `90`, `180`, or `270`) |
+| Touch Input Rotation | `int getInputRotation(ScreenType screen) throws RemoteException`<br>`RotationDegree getInputRotationDegree(ScreenType screen) throws RemoteException`<br>`void setInputRotation(ScreenType screen, RotationDegree degree) throws RemoteException`<br>`void setInputRotation(ScreenType screen, int value) throws RemoteException` | Must be `0`, `90`, `180`, or `270` (`RotationDegree`) |
+| LCD Density | `int getLcdDensity() throws RemoteException`<br>`void setLcdDensity(int density) throws RemoteException` | `density > 0` |
+| LCD Brightness | `void setLcdBrightness(int brightness) throws RemoteException`<br>`int getLcdBrightness()` **`[No RemoteException]`** | `brightness` within `[0, 255]`; includes sysfs backlight fallback/readback (`-1` if node absent) |
 
 ---
 
 ## 6. GPIO & Door Relay
 
+On **FA8** and **FA10** external pigtail wiring: `Pin 1` = `GpioPin.GPIO_4` (`3`), `Pin 2` = `GpioPin.GPIO_5` (`4`), and the 3-pin relay (`NO / COM / NC`) = `GpioPin.RELAY` (`20`). Note that `GPIO_4` and `GPIO_5` default to `GpioMode.OUTPUT (HIGH)` at boot; call `setGpioMode(pin, GpioMode.INPUT)` before monitoring external dry-contact inputs.
+
 | Method | Signature | Notes |
 | :--- | :--- | :--- |
-| Probe Support / Name | `boolean isGpioSupport(int pin)`<br>`String getGpioName(int pin)` | See `GpioPin` constants |
-| Direction Mode | `int getGpioModeValue(int pin)`<br>`GpioMode getGpioMode(int pin)`<br>`boolean setGpioMode(int pin, GpioMode mode)` | `GpioMode`: `INPUT(0)`, `OUTPUT(1)` |
-| Read / Write Level | `int readGpio(int pin)`<br>`boolean writeGpio(int pin, GpioState state)`<br>`boolean writeGpio(int pin, int value)` | `GpioState`: `LOW(0)`, `HIGH(1)`; writing `RELAY` preempts active `pulseRelay` timers immediately |
-| Sync Relay Pulse | `void pulseRelay(long durationMs)` | **Worker thread only** (throws `IllegalStateException` on main thread); `durationMs` in `[50, 30000]`. Auto-switches `RELAY` to `OUTPUT` before pulsing; retries `LOW` once on `DeadObjectException` |
-| Async Relay Pulse | `void pulseRelayAsync(long durationMs, Callbacks.RelayPulseCallback callback)` | **UI-thread safe**. Runs on `face-relay` worker; delivers `onSuccess()` OR `onError(Throwable)` cleanly with exception isolation; queued pulses are cancelled if `writeGpio(RELAY, LOW)` is invoked |
-| Level Change Listener | `void registerGpioListener(int pin, Callbacks.GpioListener listener)`<br>`void unregisterGpioListener(int pin, Callbacks.GpioListener listener)` | Process-wide per-pin multiplexing + auto-recovery on service restart |
+| Probe Support / Name | `boolean isGpioSupport(int pin) throws RemoteException`<br>`String getGpioName(int pin) throws RemoteException` | See `GpioPin` constants |
+| Direction Mode | `int getGpioModeValue(int pin) throws RemoteException`<br>`GpioMode getGpioMode(int pin) throws RemoteException`<br>`boolean setGpioMode(int pin, GpioMode mode) throws RemoteException` | `GpioMode`: `INPUT(0)`, `OUTPUT(1)` |
+| Read / Write Level | `int readGpio(int pin) throws RemoteException`<br>`boolean writeGpio(int pin, GpioState state) throws RemoteException`<br>`boolean writeGpio(int pin, int value) throws RemoteException` | `GpioState`: `LOW(0)`, `HIGH(1)`; writing `RELAY` preempts active `pulseRelay` timers immediately |
+| Sync Relay Pulse | `void pulseRelay(long durationMs) throws RemoteException` | **Worker thread only** (throws `IllegalStateException` on main thread); `durationMs` in `[50, 30000]`. Auto-switches `RELAY` to `OUTPUT` before pulsing; retries `LOW` once on `DeadObjectException` |
+| Async Relay Pulse | `void pulseRelayAsync(long durationMs, Callbacks.RelayPulseCallback callback)` **`[No RemoteException]`** | **UI-thread safe**. Runs on `face-relay` worker; delivers `onSuccess()` OR `onError(Throwable)` cleanly with exception isolation; queued pulses are cancelled if `writeGpio(RELAY, LOW)` is invoked |
+| Level Change Listener | `void registerGpioListener(int pin, Callbacks.GpioListener listener) throws RemoteException`<br>`void unregisterGpioListener(int pin, Callbacks.GpioListener listener) throws RemoteException` | Process-wide per-pin multiplexing + auto-recovery on service restart |
 
 ---
 
@@ -139,21 +144,23 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 
 `LightType` maps to pins `15..19`: `RED(15)`, `GREEN(16)`, `BLUE(17)`, `WHITE(18)`, `INFRARED(19)`.
 
-- `boolean isLightSupported(LightType light) throws RemoteException` / `isLightSupported(int lightPin)`
-- `void setLightBrightness(LightType light, int brightness) throws RemoteException` / `setLightBrightness(int lightPin, int brightness)` (`brightness` in `[0, 255]`)
-- `int getLightBrightness(LightType light) throws RemoteException` / `getLightBrightness(int lightPin)`
+- `boolean isLightSupported(LightType light) throws RemoteException` / `isLightSupported(int lightPin) throws RemoteException`
+- `void setLightBrightness(LightType light, int brightness) throws RemoteException` / `setLightBrightness(int lightPin, int brightness) throws RemoteException` (`brightness` in `[0, 255]`)
+- `int getLightBrightness(LightType light) throws RemoteException` / `getLightBrightness(int lightPin) throws RemoteException`
 
 ---
 
 ## 8. Wiegand Reader & Writer
 
+External pigtail connector: `Pin 4` = `WGD1`, `Pin 5` = `WGD0`.
+
 | Method | Signature | Behavior |
 | :--- | :--- | :--- |
-| Mode Control | `boolean setWiegandMode(WiegandMode mode)`<br>`WiegandMode readWiegandMode()` | `mode` non-null and not `WiegandMode.UNKNOWN` (`READER(0)`, `WRITER(1)`) |
-| Continuous Reader | `void startWiegandReader(Callbacks.WiegandCallback callback)`<br>`void stopWiegandReader()`<br>`boolean isWiegandReaderRunning()` | **Recommended**. Single-slot state machine that automatically re-arms after each card, backs off up to 10 consecutive errors, and recovers across system service restarts |
-| One-Shot Async Read | `void readWiegandAsync(Callbacks.WiegandCallback callback)` | Takes over the single SDK reader slot for a single read event |
-| Blocking Read | `long readWiegandBlocking()` | **Worker thread only** (throws `IllegalStateException` on main thread) |
-| Send Card Number | `boolean writeWiegand(WiegandFormat format, long cardNo)` | `format`: `WIEGAND_26(0)`, `WIEGAND_34(1)` |
+| Mode Control | `boolean setWiegandMode(WiegandMode mode) throws RemoteException`<br>`WiegandMode readWiegandMode() throws RemoteException` | `mode` non-null and not `WiegandMode.UNKNOWN` (`READER(0)`, `WRITER(1)`) |
+| Continuous Reader | `void startWiegandReader(Callbacks.WiegandCallback callback) throws RemoteException`<br>`void stopWiegandReader()` **`[No RemoteException]`**<br>`boolean isWiegandReaderRunning()` **`[No RemoteException]`** | **Recommended**. Single-slot state machine that automatically re-arms after each card, backs off up to 10 consecutive errors, and recovers across system service restarts |
+| One-Shot Async Read | `void readWiegandAsync(Callbacks.WiegandCallback callback) throws RemoteException` | Takes over the single SDK reader slot for a single read event |
+| Blocking Read | `long readWiegandBlocking() throws RemoteException` | **Worker thread only** (throws `IllegalStateException` on main thread) |
+| Send Card Number | `boolean writeWiegand(WiegandFormat format, long cardNo) throws RemoteException` | `format`: `WIEGAND_26(0)`, `WIEGAND_34(1)` |
 
 ---
 
@@ -176,7 +183,9 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 - `boolean isEthernetOpen() throws RemoteException`
 - `void setEthernetState(boolean open) throws RemoteException`
 
-### 4G & GPS Modules
+### 4G & GPS Modules *(Optional Hardware SKU)*
+
+Available only on SKUs with an optional 4G cellular or GPS module installed (returns empty lists on standard Wi-Fi/Ethernet-only access terminals):
 
 - `List<String> get4GModuleNames() throws RemoteException`
 - `void set4GModule(String moduleName) throws RemoteException`
@@ -198,7 +207,7 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 - `HardwareFeature.RTC = 1`
 - `HardwareFeature.WIEGAND = 2`
 - `HardwareFeature.WATCHDOG = 3`
-- `HardwareFeature.CASHBOX_0 = 22`
+- `HardwareFeature.CASHBOX_0 = 22` *(Board-framework constant; disabled on standard FA8/FA10 access terminals)*
 
 ### Callbacks (`com.suntek.face.sdk.Callbacks`)
 

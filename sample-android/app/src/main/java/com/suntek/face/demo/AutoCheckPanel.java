@@ -722,8 +722,8 @@ final class AutoCheckPanel {
 
     private void runExternalCapabilitiesSuite(AtomicInteger pass, AtomicInteger fail, AtomicInteger skip) {
         if (destroyed.get()) return;
-        appendLog(DemoI18n.t("\n[14] 串口 / RS485 与 HID 节点非阻塞内核直访校验 (Os.open O_NONBLOCK)",
-                "\n[14] UART / RS485 & HID Non-Blocking Kernel Access Check (Os.open O_NONBLOCK)"));
+        appendLog(DemoI18n.t("\n[14] 串口 / RS232 与 HID 节点非阻塞内核直访校验 (Os.open O_NONBLOCK)",
+                "\n[14] UART / RS232 & HID Non-Blocking Kernel Access Check (Os.open O_NONBLOCK)"));
         try {
             String[] ttyCandidates = {"/dev/ttyS0", "/dev/ttyS1", "/dev/ttyS3", "/dev/ttyS6", "/dev/ttyS7"};
             List<String> okTty = new ArrayList<>();
