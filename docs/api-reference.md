@@ -1,6 +1,6 @@
-# SUNTEK Face Terminal SDK (`v2.1.0`) API Reference
+# SUNTEK Face Terminal SDK (`v2.1.1`) API Reference
 
-Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1.0.jar`). Most hardware methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failure, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls. Methods that run purely locally or asynchronously are explicitly marked **`[No RemoteException]`**.
+Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1.1.jar`). Most hardware methods communicate with Android system service `suntek` (`com.suntek.ISuntekManager`) and throw checked `android.os.RemoteException` on service unavailability or IPC failure, or `IllegalArgumentException` / `IllegalStateException` on invalid local arguments or wrong-thread calls. Methods that run purely locally or asynchronously are explicitly marked **`[No RemoteException]`**.
 
 > [!NOTE]
 > **Platform-Reserved vs. Standard FA8 / FA10 Hardware**: Some methods (`get4GModuleNames`, `getGPSModuleNames`, `isAuxScreenSupported`, `getTxWxKey`, `getFaceCode`, and extra `GpioPin` / `HardwareFeature` indices) are shared board-framework APIs that depend on optional hardware SKUs. Always verify capability with `isGpioSupport(pin)` / `isFeatureSupported(feature)` before relying on optional hardware. See [Hardware & Peripherals Guide](./hardware-and-peripherals.md) for the exact FA8 / FA10 external pigtail pinout.
@@ -31,7 +31,7 @@ Complete Java API reference for `com.suntek.face.sdk` (`sdk/suntek-face-sdk-v2.1
 | :--- | :--- | :--- |
 | `getInstance()` | `static SuntekFaceDevice` **`[No RemoteException]`** | Returns the process-wide singleton |
 | `isAvailable()` | `static boolean` **`[No RemoteException]`** | Returns `true` when the `suntek` Binder service is registered and alive; safe on non-SUNTEK devices |
-| `getSdkVersion()` | `static String` **`[No RemoteException]`** | Returns `SdkBuildInfo.SDK_VERSION` (`"2.1.0"`) |
+| `getSdkVersion()` | `static String` **`[No RemoteException]`** | Returns `SdkBuildInfo.SDK_VERSION` (`"2.1.1"`) |
 | `getTargetFirmware()` | `static String` **`[No RemoteException]`** | Returns `SdkBuildInfo.TARGET_FIRMWARE` |
 | `getBoundServiceName()` | `static String` **`[No RemoteException]`** | Returns `"suntek"` if bound, otherwise `null` |
 | `getBoundInterfaceName()` | `static String` **`[No RemoteException]`** | Returns `"com.suntek.ISuntekManager"` if bound, otherwise `null` |

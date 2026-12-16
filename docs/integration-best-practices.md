@@ -1,6 +1,6 @@
 # Integration Best Practices
 
-Guidance for building reliable, production-grade Android applications with `suntek-face-sdk-v2.1.0.jar` on SUNTEK **FA8** and **FA10** terminals.
+Guidance for building reliable, production-grade Android applications with `suntek-face-sdk-v2.1.1.jar` on SUNTEK **FA8** and **FA10** terminals.
 
 ---
 
@@ -67,7 +67,7 @@ The SDK multiplexes GPIO and KeyEvent listeners locally per process and manages 
 
 ## 5. R8 / ProGuard Release Builds
 
-`sdk/suntek-face-sdk-v2.1.0.jar` embeds `META-INF/proguard/suntek-face-sdk.pro`. Under Android Gradle Plugin with `minifyEnabled true`:
+`sdk/suntek-face-sdk-v2.1.1.jar` embeds `META-INF/proguard/suntek-face-sdk.pro`. Under Android Gradle Plugin with `minifyEnabled true`:
 
 - All public API classes and enums in `com.suntek.face.sdk.**` are preserved.
 - Multiplexed native AIDL callback adapters (`Callbacks$Native*`) are preserved even when invoked via reflection.

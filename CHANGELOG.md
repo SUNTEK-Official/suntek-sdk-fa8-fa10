@@ -4,6 +4,19 @@ All notable changes to this repository are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-16
+
+### Added
+- **External Hardware Interface & Pigtail Pinout Map (`FA8` & `FA10`)**: Added a unified Hardware Interface & API Ownership Overview to `README.md` and an explicit connector pinout guide in `docs/hardware-and-peripherals.md`:
+  - **RS232 *(Standard Shipping Serial)***: External `TX / RX / GND` -> `/dev/ttyS6` (`9600` / `115200` 8N1, standard Linux UART / `termios`; RS485 is a custom BOM option only).
+  - **5-Pin GPIO & Wiegand**: `Pin 1 = GPIO4` (`GpioPin.GPIO_4`), `Pin 2 = GPIO5` (`GpioPin.GPIO_5`), `Pin 3 = GND`, `Pin 4 = WGD1`, `Pin 5 = WGD0`.
+  - **3-Pin Door Relay**: `NO / COM / NC` -> `GpioPin.RELAY` (`20`).
+- **NFC Beeper Control Guide (`docs/hardware-and-peripherals.md`)**: Documented how to enable or silence card-read beeps via `lc.comproCall.lc_beep(handle, ms)` and `NfcReaderEngine.NfcConfig.beepOnRead`.
+
+### Changed
+- **RS232 Labels & Default Serial Node (`sample-android/`)**: Updated `SerialUsbPanel` and `AutoCheckPanel` to label external serial accurately as `RS232` and default to `/dev/ttyS6`.
+- **API & Sample Documentation Polish**: Marked non-`RemoteException` methods explicitly in `docs/api-reference.md`, noted optional platform-reserved SKUs, updated `Quick Start` / `integration-best-practices.md` GPIO examples to `GpioPin.GPIO_4`, and clarified unified FA8 & FA10 support in `COMPATIBILITY.json`.
+
 ## [2.1.0] - 2026-12-08
 
 ### Added

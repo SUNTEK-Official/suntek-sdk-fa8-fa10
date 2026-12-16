@@ -10,13 +10,13 @@
   <h1>SUNTEK FA8 / FA10 Biometric Access Terminal SDK</h1>
 
   <p>
-    <strong>Official Hardware &amp; System SDK (`v2.1.0`)</strong> &middot; <em>Enjoy Smarter Service</em><br>
+    <strong>Official Hardware &amp; System SDK (`v2.1.1`)</strong> &middot; <em>Enjoy Smarter Service</em><br>
     Unified Java 8 Android SDK and reference sample application shared by <strong>FA8</strong> and <strong>FA10</strong> terminals running Android 14 with the unified <code>suntek</code> system service.
   </p>
 
   <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Commercial_SDK-172A88?style=for-the-badge" alt="License"></a>
-    <a href="https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases"><img src="https://img.shields.io/badge/SDK-v2.1.0-F39800?style=for-the-badge" alt="SDK v2.1.0"></a>
+    <a href="https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases"><img src="https://img.shields.io/badge/SDK-v2.1.1-F39800?style=for-the-badge" alt="SDK v2.1.1"></a>
     <img src="https://img.shields.io/badge/Android-API_26%E2%80%9334_(Java_8)-2563EB?style=for-the-badge" alt="Platform">
     <a href="https://www.suntekai.com/products/suntek-facial-recognition-biometric-machine-fa8/"><img src="https://img.shields.io/badge/Products-FA8_%7C_FA10-18339F?style=for-the-badge" alt="Official Website"></a>
     <a href="mailto:support@suntekai.com"><img src="https://img.shields.io/badge/Support-support%40suntekai.com-0B1437?style=for-the-badge" alt="Support"></a>
@@ -42,11 +42,11 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 | Firmware Generation | How to Identify (`adb shell`) | Recommended Branch & Release | SDK Package & Entry Point |
 | :--- | :--- | :--- | :--- |
-| **Current Unified Firmware** (`suntek` system service, API >= 1.0) | `adb shell service list \| grep suntek` returns `suntek: [com.suntek.ISuntekManager]` | **`main` -> [`v2.1.0`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases)** | `sdk/suntek-face-sdk-v2.1.0.jar`<br>`com.suntek.face.sdk.SuntekFaceDevice` |
+| **Current Unified Firmware** (`suntek` system service, API >= 1.0) | `adb shell service list \| grep suntek` returns `suntek: [com.suntek.ISuntekManager]` | **`main` -> [`v2.1.1`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases)** | `sdk/suntek-face-sdk-v2.1.1.jar`<br>`com.suntek.face.sdk.SuntekFaceDevice` |
 | **Legacy Firmware** (Pre-`suntek` service migration) | `service list` does **not** contain `suntek` | **[`legacy/v1`](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/tree/legacy/v1) -> [`v1.0.0` Release](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/tag/v1.0.0)** | `FA8API-SUNTEK.jar` (`com.suntek.SUNTEK`) / legacy AAR |
 
 > [!IMPORTANT]
-> `v2.1.0` probes runtime capability (`suntek` service availability and `getApiVersion() >= 1.0`) rather than pinning a firmware build date. All unified Android 14 builds for **FA8** and **FA10** exposing `com.suntek.ISuntekManager` remain compatible without updating your SDK JAR. Upgrading from `v1.x`? Read [docs/migration-v1-to-v2.md](./docs/migration-v1-to-v2.md).
+> `v2.1.1` probes runtime capability (`suntek` service availability and `getApiVersion() >= 1.0`) rather than pinning a firmware build date. All unified Android 14 builds for **FA8** and **FA10** exposing `com.suntek.ISuntekManager` remain compatible without updating your SDK JAR. Upgrading from `v1.x`? Read [docs/migration-v1-to-v2.md](./docs/migration-v1-to-v2.md).
 
 ---
 
@@ -84,7 +84,7 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 ## Hardware Interface & API Ownership Overview
 
-**FA8** and **FA10** use the same external pigtail connector layout and software architecture. Use the table below to see which hardware interfaces live inside **`suntek-face-sdk-v2.1.0.jar`** versus standard Android / Linux APIs or optional peripheral libraries:
+**FA8** and **FA10** use the same external pigtail connector layout and software architecture. Use the table below to see which hardware interfaces live inside **`suntek-face-sdk-v2.1.1.jar`** versus standard Android / Linux APIs or optional peripheral libraries:
 
 | Interface / Feature | Physical Connector / Bus | Controlled By | Reference |
 | :--- | :--- | :--- | :--- |
@@ -100,7 +100,7 @@ Choose the SDK branch and release that matches the **Android system service** on
 
 ```mermaid
 flowchart LR
-    App["Your Android App"] --> SDK["suntek-face-sdk-v2.1.0.jar (SuntekFaceDevice)"]
+    App["Your Android App"] --> SDK["suntek-face-sdk-v2.1.1.jar (SuntekFaceDevice)"]
     SDK -->|Binder IPC: service 'suntek'| Svc["Android Framework (com.suntek.ISuntekManager)"]
     Svc --> HW["Relay, GPIO4/5, Wiegand, Fill Lights, Display, Power, RTC, Watchdog, Ethernet"]
     App -->|Linux UART /dev/ttyS6| RS232["External RS232 Port"]
@@ -111,7 +111,7 @@ flowchart LR
 
 ## Architecture & Engineering Highlights
 
-- **Single Zero-Stub JAR (`suntek-face-sdk-v2.1.0.jar`)**: Pure Java 8 bytecode requiring no compile-time Android hidden API stubs and no `Context` argument.
+- **Single Zero-Stub JAR (`suntek-face-sdk-v2.1.1.jar`)**: Pure Java 8 bytecode requiring no compile-time Android hidden API stubs and no `Context` argument.
 - **Built-in Binder & Hardware Resilience**:
   - Single-slot continuous Wiegand reader (`startWiegandReader` / `stopWiegandReader`) with generation fencing and `IBinder.DeathRecipient` auto-recovery across system service restarts.
   - Process-wide multiplexed callbacks for GPIO and KeyEvent listeners, plus UI-safe `release()` teardown.
@@ -125,12 +125,12 @@ flowchart LR
 ```text
 suntek-sdk-fa8-fa10/
 ├── sdk/
-│   └── suntek-face-sdk-v2.1.0.jar          # Prebuilt Java 8 SDK with bundled consumer ProGuard rules
+│   └── suntek-face-sdk-v2.1.1.jar          # Prebuilt Java 8 SDK with bundled consumer ProGuard rules
 ├── sample-android/                       # Android Studio / Gradle reference project (com.suntek.face.demo)
 │   ├── build.gradle
 │   ├── settings.gradle
 │   └── app/
-│       ├── build.gradle                  # Depends on ../../sdk/suntek-face-sdk-v2.1.0.jar
+│       ├── build.gradle                  # Depends on ../../sdk/suntek-face-sdk-v2.1.1.jar
 │       ├── libs/lc.jar                   # Optional NFC reader JNI bridge (sample diagnostics only)
 │       ├── src/main/jniLibs/             # libcomPro.so (arm64-v8a, armeabi-v7a) for optional NFC sample
 │       └── src/main/java/com/suntek/face/demo/
@@ -138,7 +138,7 @@ suntek-sdk-fa8-fa10/
 │   ├── hardware-and-peripherals.md       # Pigtail pinout, GPIO/Relay, RS232 (/dev/ttyS6), Wiegand, Camera, NFC buzzer & scanner
 │   ├── api-reference.md                  # Complete Java signatures, exceptions, enums & models for com.suntek.face.sdk
 │   ├── integration-best-practices.md     # Lifecycle cleanup, threading, R8 rules & operational notes
-│   └── migration-v1-to-v2.md             # Upgrading from v1.0.0 (FA8API-SUNTEK.jar / SdkApi) to v2.1.0
+│   └── migration-v1-to-v2.md             # Upgrading from v1.0.0 (FA8API-SUNTEK.jar / SdkApi) to v2.1.1
 ├── assets/                               # Official product imagery & banners
 ├── COMPATIBILITY.json                    # Machine-readable SDK compatibility declaration
 ├── CHANGELOG.md
@@ -153,11 +153,11 @@ suntek-sdk-fa8-fa10/
 
 ### Step 1: Add the SDK JAR
 
-Copy `sdk/suntek-face-sdk-v2.1.0.jar` into your app module's `app/libs/` folder:
+Copy `sdk/suntek-face-sdk-v2.1.1.jar` into your app module's `app/libs/` folder:
 
 ```groovy
 dependencies {
-    implementation files('libs/suntek-face-sdk-v2.1.0.jar')
+    implementation files('libs/suntek-face-sdk-v2.1.1.jar')
 }
 ```
 
@@ -273,7 +273,7 @@ adb shell am start -W -n com.suntek.face.demo/.MainActivity --es lang en --es in
 
 ## Downloads & Integrity Verification
 
-Prebuilt `suntek-face-sdk-v2.1.0.jar`, prebuilt demo APK (`suntek-face-demo-v2.1.0.apk`), and legacy `v1.0.0` archives are published under [**GitHub Releases**](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases). Always verify release checksums before production packaging:
+Prebuilt `suntek-face-sdk-v2.1.1.jar`, prebuilt demo APK (`suntek-face-demo-v2.1.1.apk`), and legacy `v1.0.0` archives are published under [**GitHub Releases**](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases). Always verify release checksums before production packaging:
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt
@@ -285,7 +285,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 <details>
 <summary><b>How is RS232 supported on FA8 / FA10, and what about RS485?</b></summary>
-<p>Standard FA8 and FA10 terminals ship with <strong>RS232</strong> (not RS485; RS485 is available only as a custom hardware BOM option). External RS232 (<code>TX / RX / GND</code>) maps to Linux serial node <code>/dev/ttyS6</code> (<code>0777</code>) and is accessed directly via standard Linux UART / <code>termios</code> JNI rather than inside <code>suntek-face-sdk-v2.1.0.jar</code>. See <a href="./docs/hardware-and-peripherals.md#1-external-hardware-interface--pinout-map-fa8--fa10">Hardware &amp; Peripherals Guide &sect;1</a> and <a href="./docs/hardware-and-peripherals.md#6-serial-rs232-wiegand--bluetooth">&sect;6</a>.</p>
+<p>Standard FA8 and FA10 terminals ship with <strong>RS232</strong> (not RS485; RS485 is available only as a custom hardware BOM option). External RS232 (<code>TX / RX / GND</code>) maps to Linux serial node <code>/dev/ttyS6</code> (<code>0777</code>) and is accessed directly via standard Linux UART / <code>termios</code> JNI rather than inside <code>suntek-face-sdk-v2.1.1.jar</code>. See <a href="./docs/hardware-and-peripherals.md#1-external-hardware-interface--pinout-map-fa8--fa10">Hardware &amp; Peripherals Guide &sect;1</a> and <a href="./docs/hardware-and-peripherals.md#6-serial-rs232-wiegand--bluetooth">&sect;6</a>.</p>
 </details>
 
 <details>
@@ -299,8 +299,8 @@ shasum -a 256 -c SHA256SUMS.txt
 </details>
 
 <details>
-<summary><b>How do I know if my device needs v2.1.0 (`main`) or v1.0.0 (`legacy/v1`)?</b></summary>
-<p>Run <code>adb shell service list | grep suntek</code>. Firmware returning <code>suntek: [com.suntek.ISuntekManager]</code> uses <strong>v2.1.0</strong> (<code>com.suntek.face.sdk.SuntekFaceDevice</code>). Firmware without the <code>suntek</code> service uses the <strong>v1.0.0</strong> archive on the <code>legacy/v1</code> branch.</p>
+<summary><b>How do I know if my device needs v2.1.1 (`main`) or v1.0.0 (`legacy/v1`)?</b></summary>
+<p>Run <code>adb shell service list | grep suntek</code>. Firmware returning <code>suntek: [com.suntek.ISuntekManager]</code> uses <strong>v2.1.1</strong> (<code>com.suntek.face.sdk.SuntekFaceDevice</code>). Firmware without the <code>suntek</code> service uses the <strong>v1.0.0</strong> archive on the <code>legacy/v1</code> branch.</p>
 </details>
 
 <details>

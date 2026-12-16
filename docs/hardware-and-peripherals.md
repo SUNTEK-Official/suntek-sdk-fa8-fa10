@@ -1,6 +1,6 @@
 # Hardware & Peripherals Integration Guide
 
-Hardware interface mapping and peripheral integration guide for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.1.0.jar` + standard Android / Linux APIs).
+Hardware interface mapping and peripheral integration guide for SUNTEK **FA8** and **FA10** Android 14 biometric access terminals (`suntek-face-sdk-v2.1.1.jar` + standard Android / Linux APIs).
 
 ---
 
@@ -95,7 +95,7 @@ Audio uses standard Android SDK APIs (`MODIFY_AUDIO_SETTINGS`, `RECORD_AUDIO`):
 ### Standard External RS232 (`/dev/ttyS6`)
 
 - **Standard Hardware**: External pigtail **`RS232` (`TX` / `RX` / `GND`)** maps to **`/dev/ttyS6`** (symlinked to `/dev/ttyXS6`, permissions `0777` `crwxrwxrwx`). Standard FA8 / FA10 shipments do **not** include RS485 (RS485 is a custom hardware option only).
-- **SDK Scope**: RS232 serial communication is **not** wrapped in `suntek-face-sdk-v2.1.0.jar`; applications open `/dev/ttyS6` directly via standard Linux UART / `termios` JNI (configuring baud rate such as `9600` or `115200`, `8N1`, raw mode, `-echo`, `-crtscts`).
+- **SDK Scope**: RS232 serial communication is **not** wrapped in `suntek-face-sdk-v2.1.1.jar`; applications open `/dev/ttyS6` directly via standard Linux UART / `termios` JNI (configuring baud rate such as `9600` or `115200`, `8N1`, raw mode, `-echo`, `-crtscts`).
 - **Avoid Blocking UI Reads**: Standard Java `FileInputStream` on a blocking tty fd stalls indefinitely when no bytes arrive; configure `VMIN`/`VTIME` in `termios` or open with `Os.open("/dev/ttyS6", OsConstants.O_RDWR | OsConstants.O_NONBLOCK, 0)` on a dedicated I/O thread.
 - **Other UART Nodes**: `/dev/ttyS0`, `/dev/ttyS1`, `/dev/ttyS3`, `/dev/ttyS7` are internal/board-level serial ports; `/dev/ttyXS4` is reserved for Bluetooth.
 
@@ -112,7 +112,7 @@ Audio uses standard Android SDK APIs (`MODIFY_AUDIO_SETTINGS`, `RECORD_AUDIO`):
 
 ## 7. Integrated USB NFC Reader and 2D Barcode Scanner
 
-Standard Android `android.hardware.nfc` (`NfcAdapter`) is **not** built into FA8 / FA10 hardware. Instead, contactless card readers and 2D barcode/QR scanners connect internally over **USB**, keeping `sdk/suntek-face-sdk-v2.1.0.jar` pure with zero third-party peripheral blobs. `sample-android/` demonstrates complete integration in `NfcScanPanel.java`, `NfcReaderEngine.java`, and `BarcodeScannerAnalyzer.java`.
+Standard Android `android.hardware.nfc` (`NfcAdapter`) is **not** built into FA8 / FA10 hardware. Instead, contactless card readers and 2D barcode/QR scanners connect internally over **USB**, keeping `sdk/suntek-face-sdk-v2.1.1.jar` pure with zero third-party peripheral blobs. `sample-android/` demonstrates complete integration in `NfcScanPanel.java`, `NfcReaderEngine.java`, and `BarcodeScannerAnalyzer.java`.
 
 ### NFC Reader Integration (`0483:4C43`, `lc.jar` + `libcomPro.so`)
 
