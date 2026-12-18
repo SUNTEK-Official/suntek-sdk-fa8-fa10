@@ -169,6 +169,23 @@ NfcReaderEngine nfcEngine = new NfcReaderEngine(new NfcReaderEngine.Listener() {
 
 - **USB HID Keyboard Wedge**: The scanner enumerates as an Android `InputDevice` (`060E:16C7`) and emits characters ending with `KEYCODE_ENTER` (or `KEYCODE_TAB`). Intercept `KeyEvent` (`ACTION_DOWN` and `ACTION_MULTIPLE`) inside `Activity.dispatchKeyEvent()`, assemble frames until the terminator or idle timeout (`120–200 ms`), and parse payloads with `BarcodeScannerAnalyzer.analyze()` (supports AIM symbology IDs, GS1 Mod-10 check-digit verification, QR/URL/JSON/Wi-Fi detection, and transfer latency metrics).
 
+#### Scanner configuration
+
+[Download the FA8 / FA10 Scanner Configuration Guide (PDF, v1.0.0)](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/download/v2.1.1/SUNTEK_FA8_FA10_Scanner_Configuration_Guide_v1.0.0.pdf)
+
+Use the integrated scanner to read the desired setting directly from the PDF. No SDK call or additional app is required. These settings affect the scanner only. The NFC beeper and terminal lights have separate controls.
+
+| Setting | Options |
+| :--- | :--- |
+| Beep after a successful scan | Off, low, medium, high |
+| Illumination | On, off |
+| Aiming light | On, off |
+| Configuration barcodes | Enable (troubleshooting only) |
+
+Select a setting in the PDF index and show only that barcode to the scanner. Move the scanner away before changing pages. Scan a regular barcode to check the result.
+
+If regular barcodes work but settings do not change, an authorized operator can try **09 — Enable configuration barcodes**, then retry the desired setting. This may allow further configuration changes. Check the site’s access policy before using it.
+
 ---
 
 ## 8. Optional System Telemetry (Linux Sysfs)

@@ -98,6 +98,8 @@ Choose the SDK branch and release that matches the **Android system service** on
 | **Contactless NFC Card Reader** | Internal USB (`0483:4C43`) | **Optional JNI driver in `sample-android/`** (`lc.jar` + `libcomPro.so`, includes buzzer on/off control) | [Hardware Guide §7](./docs/hardware-and-peripherals.md#7-integrated-usb-nfc-reader-and-2d-barcode-scanner) |
 | **2D Barcode / QR Scanner** | Internal USB HID Keyboard Wedge (`060E:16C7`) | **Standard Android `KeyEvent` / `InputDevice`** | [Hardware Guide §7](./docs/hardware-and-peripherals.md#7-integrated-usb-nfc-reader-and-2d-barcode-scanner) |
 
+**[Download the Scanner Configuration Guide (PDF)](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/download/v2.1.1/SUNTEK_FA8_FA10_Scanner_Configuration_Guide_v1.0.0.pdf)** to adjust the scan beep, illumination and aiming light by scanning a barcode. No SDK integration is required.
+
 ```mermaid
 flowchart LR
     App["Your Android App"] --> SDK["suntek-face-sdk-v2.1.1.jar (SuntekFaceDevice)"]
@@ -265,6 +267,7 @@ adb shell am start -W -n com.suntek.face.demo/.MainActivity --es lang en --es in
 | Guide | Contents |
 | :--- | :--- |
 | **[Hardware & Peripherals Guide](./docs/hardware-and-peripherals.md)** | External pigtail pinout (`RS232 -> /dev/ttyS6`, `GPIO4`/`GPIO5`/`WGD0`/`WGD1`, `NO/COM/NC` Relay), `GpioPin` table, LEDs, dual cameras, audio, NFC buzzer on/off & scanner integration |
+| **[Scanner Configuration Guide (PDF, v1.0.0)](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/download/v2.1.1/SUNTEK_FA8_FA10_Scanner_Configuration_Guide_v1.0.0.pdf)** | Nine barcodes for adjusting beep volume, switching illumination and the aimer on or off, and enabling configuration barcodes for troubleshooting. |
 | **[API Reference](./docs/api-reference.md)** | Complete Java signatures, `RemoteException` vs local annotations, enums, models, callbacks & SKU notes for `com.suntek.face.sdk` |
 | **[Integration Best Practices](./docs/integration-best-practices.md)** | Lifecycle cleanup, `GPIO_4`/`GPIO_5` input mode setup, R8/ProGuard rules, threading & operational notes |
 | **[Migration Guide (v1 -> v2)](./docs/migration-v1-to-v2.md)** | Side-by-side mapping from legacy `com.suntek.SUNTEK` / `SdkApi` to `com.suntek.face.sdk.SuntekFaceDevice` |
