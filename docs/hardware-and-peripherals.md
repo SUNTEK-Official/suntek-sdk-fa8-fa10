@@ -171,18 +171,29 @@ NfcReaderEngine nfcEngine = new NfcReaderEngine(new NfcReaderEngine.Listener() {
 
 #### Scanner configuration
 
-[Download the FA8 / FA10 Scanner Configuration Guide (PDF, v1.0.0)](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/download/v2.1.1/SUNTEK_FA8_FA10_Scanner_Configuration_Guide_v1.0.0.pdf)
+[Download the FA8 / FA10 Scanner Configuration Guide (PDF, v1.1.0)](https://github.com/SUNTEK-Official/suntek-sdk-fa8-fa10/releases/download/v2.1.1/SUNTEK_FA8_FA10_Scanner_Configuration_Guide_v1.1.0.pdf)
 
 Use the integrated scanner to read the desired setting directly from the PDF. No SDK call or additional app is required. These settings affect the scanner only. The NFC beeper and terminal lights have separate controls.
 
-| Setting | Options |
-| :--- | :--- |
-| Beep after a successful scan | Off, low, medium, high |
-| Illumination | On, off |
-| Aiming light | On, off |
-| Configuration barcodes | Enable (troubleshooting only) |
+| Code | Function | Options |
+| :--- | :--- | :--- |
+| 01–04 | Beep after a successful scan | Off, low, medium, high |
+| 05–06 | Illumination | On, off |
+| 07–08 | Aiming light | On, off |
+| 09 | Configuration barcodes | Enable (troubleshooting only) |
+| 10–11 | Scan mode | Auto Light (auto detection), continuous scanning |
+| 12–14 | Barcode contrast | Normal only, inverted only, both |
+| 14R | Recovery | Inverted copy of code 14 for scanners in inverted-only mode |
+| 15–17 | Output suffix | Add CR, add CRLF, remove CR or CRLF |
+| 18 | Diagnostics | Read scanner version |
 
-Select a setting in the PDF index and show only that barcode to the scanner. Move the scanner away before changing pages. Scan a regular barcode to check the result.
+Select a code in the PDF index and show only that barcode to the scanner. Move the scanner away before changing pages.
+
+**To stop continuous scanning**, scan **10 — Auto Light**. The scanner returns to automatic detection and may keep a dim light on while idle. Code 06 controls illumination only.
+
+Before selecting **13 — Inverted barcodes only**, locate **14R**. Scan 14R to restore support for both normal and inverted barcodes if the scanner no longer reads normal codes.
+
+After changing the output suffix, check that your app still receives and submits each scan once. Apps that wait for Enter may require code 15 or 16.
 
 If regular barcodes work but settings do not change, an authorized operator can try **09 — Enable configuration barcodes**, then retry the desired setting. This may allow further configuration changes. Check the site’s access policy before using it.
 
